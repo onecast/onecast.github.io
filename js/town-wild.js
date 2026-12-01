@@ -89,7 +89,7 @@ TW.MAPS.dam=function(m){
   m.put(O.valve,27,10,{}); m.act(27,10,1,1,'LOOK AT THE WHEEL',say(null,['The wheel for the main gate. It is chained, and the padlock is new.','A brass tag reads: NOT WITHOUT THE KEEPER.']));
   m.act(8,9,5,1,'LOOK OUT OVER THE LAKE',function(){ var h=TW.forceHour!=null?TW.forceHour:TW.hour();
     TW.say(null,h>=5&&h<9?['The water is like glass this early.','Far out, past the end of the pier, a thin dark line stands up out of the lake. It is the top of a steeple.']:h>=20||h<5?['Black water, and the lighthouse beam going round.','For a moment you think you see a second light, small and yellow, a long way down. Then it is gone.']:['Wind on the water, and the town small and bright on the far shore.','Somewhere under all of that is the other half of Harlow.']); },{reach:10});
-  m.put(O.bench,2,8,{}); m.act(2,8,1,1,'LOOK AT THE BENCH',say(null,['An old bench facing the water. One line is cut deep and neat into the back rail:','STILL HERE. W.C.','Under it is a row of small notches. You count sixty.']));
+  m.put(O.bench,2,8,{}); m.act(2,8,1,1,'LOOK AT THE BENCH',say(null,['An old bench facing the water. One line is cut deep and neat into the back rail:','STILL HERE. W.C.','Under it is a row of small notches. You count fifty-seven.']));
   m.put(function(){ return O.sign('DAM'); },21,28,{});
   // below the dam
   m.put(O.spring,13,17,{}); m.act(13,17,1,1,'LOOK AT THE SPRING',say(null,['Water seeps out from under the dam here, cold as a cellar.','Bright green mint grows all along it. It smells like Rosa\'s kitchen.']));

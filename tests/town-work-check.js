@@ -22,8 +22,14 @@ const B='http://localhost:'+(process.env.PORT||8810),Q='/?server='+B+'&key=test'
   await panelBtn('GIVE 14 FISH'); await p.waitForTimeout(1500); console.log('after the fish:', await p.evaluate(()=>JSON.stringify(TOWN.state().b.diner)), '| bucket left:', await p.evaluate(()=>G.s.fish.length));
   await panelBtn('GIVE $1,500'); await p.waitForTimeout(1500); console.log('still needs a largemouth:', await p.evaluate(()=>!TOWN.fixed('diner')&&G.s.coins));
   add('largemouth',1); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(700); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.keyboard.press('e'); await p.waitForTimeout(600);
-  await panelBtn('GIVE 1 FISH'); await p.waitForTimeout(2600); await p.screenshot({path:SH+'reopened.png'});
-  let t=await talkThrough(); await p.waitForTimeout(800); console.log('opening scene:', t.seen.length, 'lines | toast:', await p.evaluate(()=>document.getElementById('toast').textContent));
+  await panelBtn('GIVE 1 FISH'); await p.waitForTimeout(1800);
+  let t=await talkThrough(); await p.waitForTimeout(800); console.log('everything handed over:', t.seen.join(' / '), '| toast:', await p.evaluate(()=>document.getElementById('toast').textContent));
+  console.log('being built:', await p.evaluate(()=>!TOWN.fixed('diner')&&!!TOWN.wip('diner')&&!TOWN.wipReady('diner')), '| prompt:', await p.evaluate(()=>document.getElementById('townAct').textContent), '| chip:', await p.evaluate(()=>{ const c=document.querySelector('.town-top .chip.buff'); return c&&c.textContent; })); await p.screenshot({path:SH+'building.png'});
+  await p.keyboard.press('e'); await p.waitForTimeout(500); t=await talkThrough(); console.log('too early:', t.seen.join(' / '));
+  sql(`update players set town=jsonb_set(town,'{wip,diner}','"2020-01-01T00:00:00Z"') where pid='${pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(700);
+  console.log('a day later the prompt says:', await p.evaluate(()=>document.getElementById('townAct').textContent), '| chip:', await p.evaluate(()=>{ const c=document.querySelector('.town-top .chip.buff'); return c&&c.textContent; }));
+  await p.keyboard.press('e'); await p.waitForTimeout(2600); await p.screenshot({path:SH+'reopened.png'});
+  t=await talkThrough(); await p.waitForTimeout(800); console.log('opening scene:', t.seen.length, 'lines | toast:', await p.evaluate(()=>document.getElementById('toast').textContent));
   console.log('the diner is open:', await p.evaluate(()=>TOWN.fixed('diner')&&TOWN.map.doors.some(d=>d.to==='diner')), '| coins (20000-1500+1000):', await p.evaluate(()=>G.s.coins), '| Rosa:', await p.evaluate(()=>TOWN.folk.rosa.m));
   console.log('walk in:', await walk(46,16,'diner'), JSON.stringify(await at())); await p.screenshot({path:SH+'diner-inside.png'}); await walk(6,8,'harlow');
   // the notice board
@@ -35,7 +41,8 @@ const B='http://localhost:'+(process.env.PORT||8810),Q='/?server='+B+'&key=test'
   await panelBtn('TOWN PROJECTS'); await p.waitForTimeout(400); await p.screenshot({path:SH+'projects.png'}); console.log('projects:', await p.evaluate(()=>[...document.querySelectorAll('#townPanel .rows li')].map(l=>l.querySelector('.nm').textContent+' ['+l.querySelector('button').textContent+']').join(' | '))); await p.keyboard.press('Escape');
   // the museum
   ['bluegill','pumpkinseed','perch','crappie','largemouth','smallmouth','channel','carp'].forEach(s=>add(s,1)); add('walleye',1,5); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(600);
-  await walk(9,17); await p.keyboard.press('e'); await p.waitForTimeout(600); await panelBtn('GIVE 8 FISH'); await p.waitForTimeout(1500); await panelBtn('GIVE $2,500'); await p.waitForTimeout(2600); await talkThrough(); await p.waitForTimeout(600);
+  await walk(9,17); await p.keyboard.press('e'); await p.waitForTimeout(600); await panelBtn('GIVE 8 FISH'); await p.waitForTimeout(1500); await panelBtn('GIVE $2,500'); await p.waitForTimeout(1800); await talkThrough(); await p.waitForTimeout(600);
+  sql(`update players set town=jsonb_set(town,'{wip,museum}','"2020-01-01T00:00:00Z"') where pid='${pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(600); await p.keyboard.press('e'); await p.waitForTimeout(2600); await talkThrough(); await p.waitForTimeout(600);
   console.log('museum open:', await p.evaluate(()=>TOWN.fixed('museum')), '| walk in:', await walk(9,16,'museum'));
   await walk(10,7); await p.waitForTimeout(300); console.log('prompt at the desk:', await p.evaluate(()=>document.getElementById('townAct').textContent)); await p.keyboard.press('e'); await p.waitForTimeout(500); t=await talkThrough(); await p.waitForTimeout(900);
   await p.keyboard.press('e'); await p.waitForTimeout(500); t=await talkThrough(); console.log('Mae offers:', t.pick.join(' / ')); await p.evaluate(()=>[...document.querySelectorAll('#talkPick button')].find(b=>b.textContent==='DONATE A FISH').click()); await p.waitForTimeout(600);

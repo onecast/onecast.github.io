@@ -433,7 +433,7 @@ insert into legend_presets (spot,name,species,tier,lb,bait,period,min_wait,min_l
 insert into config (k,v) values ('events','{"halloween":{"name":"Halloween","start":"2026-10-28T00:00:00-04:00","end":"2026-11-02T00:00:00-05:00"}}'::jsonb) on conflict (k) do update set v=excluded.v;
 insert into config (k,v) values ('derby','{"tz":"America/New_York","rotation":["largemouth","rainbow","channel","crappie","smallmouth","reddrum","carp","brown","striper","bluegill","walleye","bluefish"],"prizes":[20000,8000,2500],"entry":25,"hat":"hat_derby","special":{"d2026-10-31":{"sp":"ghostcarp","name":"Halloween Ghost Carp Derby"}},"tips":{"ghostcarp":"Ghost carp only show up for Halloween, in every freshwater spot in Home waters. They are night fish, so fish after dark (local time at the spot) with worms or cut bait, and let it soak: the longer the wait, the bigger the ghost.","largemouth":"Big bass hide near cover and feed hardest at dawn and dusk. Jerkbaits and crankbaits get fast strikes from good ones; a minnow left to soak for a long time is how the real giants get caught.","rainbow":"Davidson River and Big Bear Lake are loaded with rainbows. A dry fly drifted without drag is the most fun, and a minnow left out longer finds the big ones.","channel":"Channel cats love smelly bait. Put cut bait out, be patient, and the longer it soaks the bigger the cat. Night is great.","crappie":"Crappie bite best when the light is low. Jigs and minnows both work; they school up, so if you catch one, cast right back.","smallmouth":"Smallmouth love clear, rocky water: New River is the place. Jigs and jerkbaits fished well catch the biggest bronzebacks.","reddrum":"Cape Hatteras Point is red drum heaven, and it is free. Cut bait or live mullet, soak it long, and fish at dusk for a bull red.","carp":"Carp are slow and heavy. Cut bait or worms, then wait. The biggest ones come after a long soak.","brown":"Browns are sneaky and bite best in low light. Fish Davidson River at dusk with a dry fly or a minnow, and give it time.","striper":"Stripers roam Lake Lanier, the Neuse River and Cape Hatteras. Low light is best; suckers and cut bait catch the monsters.","bluegill":"Everyone can catch bluegill, so this one comes down to luck and patience. Worms get lots of bites, and minnows find the bigger bulls.","walleye":"Walleye live in the New River and bite best at dusk and at night. Jigs and jerkbaits fished well, or a minnow left to soak.","bluefish":"Bluefish crash bait in the surf at Cape Hatteras in daylight. Cut bait and jerkbaits both work; they are fast and they fight."}}'::jsonb) on conflict (k) do update set v=excluded.v;
 insert into config (k,v) values ('clubs','{"max":20,"create":5000,"lodge":[75000,400000,1500000,7500000,40000000],"prizes":[25000,12000,6000],"minPts":100,"fishCap":500}'::jsonb) on conflict (k) do update set v=excluded.v;
-insert into config (k,v) values ('town','{"tz":"America/New_York","heart":250,"maxHearts":10,"talk":20,"gift":{"love":80,"like":45,"ok":20,"dislike":-20,"hate":-40},"big":1.5,"bigAt":0.6,"people":{"opal":{"love":["rainbow","brook","crappie"],"like":["brown","perch","pumpkinseed","kokanee","walleye","atlanticsalmon"],"dislike":["carp","bowfin"],"hate":["bullshark","longnosegar"],"events":{"2":{"coins":500},"4":{"item":"coat_harlow"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_key"}}},"gus":{"love":["channel","flathead","bluecat"],"like":["carp","bowfin","drum","walleye","vundu","wels","redtail"],"dislike":["rainbow","brook","pumpkinseed"],"hate":["pinfish"],"events":{"2":{"coins":500},"4":{"item":"hat_gus"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_book"}}},"rosa":{"love":["walleye","perch","flounder"],"like":["crappie","bluegill","striper","rainbow","snapper","halibut","pompano","reddrum","cod"],"dislike":["carp","gar","longnosegar","spottedgar"],"hate":["bowfin","bullshark"],"events":{"2":{"coins":500},"4":{"item":"hat_chef"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_pot"}}},"mae":{"love":["bowfin","longnosegar","lakesturgeon","whitesturgeon","arapaima","sixgill"],"like":["spottedgar","gar","floridagar","muskie","pike","eel","burbot","icefish","notothen"],"dislike":["carp","northernsnakehead"],"hate":[],"events":{"2":{"coins":500},"4":{"item":"coat_lab"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_sonar"}}},"rex":{"love":["largemouth","muskie","marlin","peacock"],"like":["smallmouth","spotted","striper","pike","gt","bluefin"],"dislike":["perch","pumpkinseed","chub"],"hate":["bluegill"],"events":{"2":{"coins":500},"4":{"item":"hat_rex"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_ribbons"}}},"juno":{"love":["spottedgar","eel","sculpin","piranha","icefish"],"like":["bowfin","longnosegar","bullshark","carp","chub","pinfish","payara","goliathtiger","tigerfish"],"dislike":["rainbow","brown"],"hate":["walleye"],"events":{"2":{"coins":500},"4":{"item":"hat_juno"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_sub"}}},"silas":{"love":["striper","bluefish","halibut","reddrum"],"like":["flounder","spanish","pompano","sheepshead","cod","snapper","mahi","wahoo","yellowfin"],"dislike":["bluegill","pumpkinseed","crappie"],"hate":["carp"],"events":{"2":{"coins":500},"4":{"item":"coat_pea"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_wheel"}}},"birdie":{"far":"trail","love":["brook","kokanee","grayling"],"like":["rainbow","brown","perch","bluegill","pumpkinseed","cisco","whitefish"],"dislike":["carp","channel","drum"],"hate":["bullshark","flathead"],"events":{"2":{"coins":500},"4":{"item":"hat_bee"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_honey"}}},"ines":{"far":"road","love":["laketrout","burbot","whitefish"],"like":["walleye","pike","cisco","lakesturgeon","steelhead","chinook","coho"],"dislike":["bluegill","pumpkinseed"],"hate":["carp"],"events":{"2":{"coins":500},"4":{"item":"coat_hivis"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_gauge"}}},"hank":{"love":["smallmouth","brown","pike"],"like":["walleye","perch","channel","laketrout","chinook","coho"],"dislike":["pinfish","spot"],"hate":["bullshark"],"events":{"2":{"coins":500},"4":{"item":"pants_work"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_chair3"}}}},"projects":{"diner":{"name":"Reopen the Diner","who":"rosa","coins":1500,"fish":{"bluegill":6,"perch":4,"crappie":3,"largemouth":2},"reward":{"coins":1000}},"museum":{"name":"Reopen the Museum","who":"mae","coins":2500,"fish":{"bluegill":1,"pumpkinseed":1,"perch":1,"crappie":1,"largemouth":1,"smallmouth":1,"channel":1,"carp":1},"reward":{"coins":1500}},"shop":{"name":"Rebuild the Workshop","who":"hank","coins":15000,"fish":{"smallmouth":6,"channel":5,"walleye":4,"brown":3},"reward":{"coins":3000}},"light":{"name":"Relight the Lighthouse","who":"silas","needs":["shop"],"coins":60000,"fish":{"striper":5,"bluefish":5,"flounder":3,"reddrum":2},"reward":{"item":"hat_keeper"}},"road":{"name":"Clear the Dam Road","who":"hank","needs":["shop"],"coins":40000,"fish":{"pike":5,"laketrout":3,"muskie":1},"reward":{"coins":5000}},"fest":{"name":"Bring Back Harlow Days","who":"opal","needs":["diner","museum"],"coins":25000,"fish":{"crappie":10,"walleye":8,"rainbow":6},"reward":{"item":"coat_fest"}},"trail":{"name":"Clear the Woods Trail","who":"opal","needs":["shop"],"coins":20000,"fish":{"bluegill":8,"pumpkinseed":4,"brown":3},"reward":{"coins":2500}},"boat":{"name":"Build Walt''s Boat","who":"hank","needs":["shop","light","road"],"hearts":{"hank":8,"silas":8},"coins":250000,"fish":{"walleye":6,"pike":4,"muskie":2,"lakesturgeon":1},"reward":{"coins":0}}},"museum":{"perFish":2,"regions":{"home":5000,"northwoods":8000,"greatlakes":10000,"mississippi":10000,"everglades":15000,"keys":20000,"pnw":25000,"pacific":40000,"amazon":40000,"africa":40000,"eurasia":40000,"australia":40000,"arctic":60000,"southern":80000},"all":500000,"allItem":"hat_curator"},"jobs":{"n":3,"friend":30,"mult":2.5,"min":150},"cabin":{"up":[25000,150000],"mountFee":250,"mounts":24,"maxEach":9,"start":{"rug_blue":1,"table":1,"chair":1,"plant":1},"furni":{"rug_blue":{"name":"Blue rug","price":300,"w":4,"h":2,"flat":true},"rug_red":{"name":"Red rug","price":300,"w":4,"h":2,"flat":true},"rug_green":{"name":"Green rug","price":300,"w":2,"h":2,"flat":true},"table":{"name":"Wooden table","price":400,"w":2,"h":1},"chair":{"name":"Chair","price":150,"w":1,"h":1},"couch":{"name":"Couch","price":900,"w":2,"h":1},"armchair":{"name":"Armchair","price":500,"w":1,"h":1},"plant":{"name":"Potted plant","price":200,"w":1,"h":1},"lamp":{"name":"Floor lamp","price":350,"w":1,"h":1},"bookcase":{"name":"Bookcase","price":800,"w":2,"h":1},"tank":{"name":"Fish tank","price":2500,"w":2,"h":1},"desk":{"name":"Writing desk","price":700,"w":2,"h":1},"display":{"name":"Glass display case","price":1500,"w":2,"h":1},"stove":{"name":"Kitchen stove","price":3000,"w":2,"h":1},"crate":{"name":"Tackle crate","price":100,"w":1,"h":1},"barrel":{"name":"Barrel","price":100,"w":1,"h":1},"tree":{"name":"Winter tree","w":1,"h":1,"fest":true},"lantern":{"name":"Paper lantern","w":1,"h":1,"fest":true},"vase":{"name":"Vase of spring flowers","w":1,"h":1,"fest":true},"pumpkin":{"name":"Harvest pumpkin","w":1,"h":1,"fest":true},"bunting":{"name":"Festival bunting","w":1,"h":1,"wall":true,"fest":true},"k_key":{"name":"Key to the town","w":1,"h":1,"wall":true,"gift":true},"k_book":{"name":"The First-Fish Book","w":1,"h":1,"gift":true},"k_pot":{"name":"Abuela''s stew pot","w":1,"h":1,"gift":true},"k_sonar":{"name":"Framed sonar print","w":1,"h":1,"wall":true,"gift":true},"k_ribbons":{"name":"Nine red ribbons","w":1,"h":1,"wall":true,"gift":true},"k_sub":{"name":"SUB-1 (recovered)","w":1,"h":1,"gift":true},"k_wheel":{"name":"Ship''s wheel","w":1,"h":1,"wall":true,"gift":true},"k_chair3":{"name":"The three-legged chair","w":1,"h":1,"gift":true},"k_honey":{"name":"Jar of woods honey","w":1,"h":1,"gift":true},"k_gauge":{"name":"Brass depth gauge","w":1,"h":1,"wall":true,"gift":true},"k_lantern":{"name":"Walt''s lantern","w":1,"h":1,"gift":true},"frame1":{"name":"Painting: goldfish","price":250,"w":1,"h":1,"wall":true},"frame2":{"name":"Painting: old pike","price":250,"w":1,"h":1,"wall":true},"frame3":{"name":"Painting: sunfish","price":250,"w":1,"h":1,"wall":true},"window":{"name":"Window","price":300,"w":1,"h":1,"wall":true},"clock":{"name":"Wall clock","price":400,"w":1,"h":1,"wall":true}}},"fests":{"winter":{"name":"Winter Lights","from":[12,18],"to":[1,2],"tasks":[{"sp":"perch","n":5,"tix":3},{"sp":"crappie","n":5,"tix":3},{"sp":"rainbow","n":3,"tix":3},{"sp":"walleye","n":3,"tix":4},{"sp":"pike","n":2,"tix":5},{"sp":"laketrout","n":1,"tix":6}],"shop":[{"item":"hat_earmuffs","tix":6},{"item":"coat_winter","tix":8},{"furn":"tree","tix":5},{"furn":"lantern","tix":5}]},"spring":{"name":"The Spring Run","from":[4,10],"to":[4,20],"tasks":[{"sp":"rainbow","n":4,"tix":3},{"sp":"brook","n":3,"tix":3},{"sp":"crappie","n":5,"tix":3},{"sp":"walleye","n":3,"tix":4},{"sp":"smallmouth","n":3,"tix":5},{"sp":"steelhead","n":1,"tix":6}],"shop":[{"item":"hat_blossom","tix":6},{"item":"coat_slicker","tix":8},{"furn":"vase","tix":5},{"furn":"lantern","tix":5}]},"summer":{"name":"Harlow Days","from":[7,1],"to":[7,11],"tasks":[{"sp":"bluegill","n":8,"tix":3},{"sp":"largemouth","n":4,"tix":3},{"sp":"channel","n":4,"tix":3},{"sp":"carp","n":2,"tix":4},{"sp":"striper","n":2,"tix":5},{"sp":"flathead","n":1,"tix":6}],"shop":[{"item":"hat_harlow","tix":6},{"item":"coat_parade","tix":8},{"furn":"bunting","tix":5},{"furn":"lantern","tix":5}]},"fall":{"name":"Harvest Fish Fry","from":[10,10],"to":[10,20],"tasks":[{"sp":"perch","n":6,"tix":3},{"sp":"brown","n":3,"tix":3},{"sp":"smallmouth","n":4,"tix":3},{"sp":"coho","n":1,"tix":4},{"sp":"chinook","n":1,"tix":5},{"sp":"muskie","n":1,"tix":6}],"shop":[{"item":"hat_harvest","tix":6},{"item":"coat_flannel","tix":8},{"furn":"pumpkin","tix":5},{"furn":"lantern","tix":5}]}},"meals":{"fry":{"name":"Panfish fry","hearts":0,"mins":30,"fish":{"bluegill":2},"buff":{"sell":3}},"chowder":{"name":"Lake chowder","hearts":1,"mins":45,"fish":{"perch":2,"crappie":1},"buff":{"bite":5}},"tacos":{"name":"Catfish tacos","hearts":2,"mins":60,"fish":{"channel":2},"bag":{"herb":1},"buff":{"sell":5}},"smoked":{"name":"Smoked trout","hearts":3,"mins":60,"fish":{"rainbow":2},"bag":{"herb":1},"buff":{"size":3}},"pie":{"name":"Wild berry pie","hearts":4,"mins":60,"bag":{"berry":4},"buff":{"bite":8}},"walleye":{"name":"Walleye and mushrooms","hearts":5,"mins":90,"fish":{"walleye":2},"bag":{"mushroom":2},"buff":{"sell":8}},"stew":{"name":"Abuela''s fish stew","hearts":6,"mins":120,"fish":{"walleye":1,"perch":2,"channel":1},"bag":{"mint":1},"buff":{"luck":25}},"feast":{"name":"The Captain''s feast","hearts":8,"mins":120,"fish":{"striper":2,"halibut":1},"bag":{"mushroom":2,"herb":2},"buff":{"sell":10,"bite":5}}},"forage":{"max":30,"items":{"berry":{"name":"Wild berries"},"mushroom":{"name":"Mushrooms"},"herb":{"name":"Wild herbs"},"mint":{"name":"River mint"}},"spots":{"w1":["berry","trail"],"w2":["berry","trail"],"w3":["mushroom","trail"],"w4":["mushroom","trail"],"w5":["herb","trail"],"w6":["herb","trail"],"w7":["berry","trail"],"w8":["mushroom","trail"],"d1":["herb","road"],"d2":["mushroom","road"],"d3":["mint","road"],"d4":["berry","road"],"d5":["herb","road"]}},"mail":{"welcome":{"from":"opal","when":{},"gift":{"coins":250}},"gus":{"from":"gus","when":{"hearts":{"gus":1}},"gift":{"coins":300}},"county":{"from":null,"when":{"met":8},"gift":{}},"diner":{"from":"rosa","when":{"done":"diner"},"gift":{"coins":500}},"museum":{"from":"mae","when":{"mus":10},"gift":{"coins":2000}},"rex":{"from":"rex","when":{"hearts":{"rex":3}},"gift":{}},"opal2":{"from":"opal","when":{"done":"shop"},"gift":{"coins":1000}},"hank":{"from":"hank","when":{"cabin":2},"gift":{"furn":"lamp"}},"juno":{"from":"juno","when":{"hearts":{"juno":5}},"gift":{"furn":"crate"}},"silas":{"from":"silas","when":{"done":"light"},"gift":{"coins":3000}},"ines":{"from":"ines","when":{"done":"road"},"gift":{}},"birdie":{"from":"birdie","when":{"hearts":{"birdie":2}},"gift":{"bag":{"berry":3}}},"walt":{"from":null,"when":{"fin":true},"gift":{"coins":25000}}},"finale":{"needs":"boat","everyone":["opal","gus","rosa","mae","rex","juno","silas","hank","birdie","ines"],"hearts":8,"reward":{"item":"hat_walt","furn":"k_lantern","coins":50000}},"bell":{"mins":60,"buff":{"luck":20,"size":2}}}'::jsonb) on conflict (k) do update set v=excluded.v;
+insert into config (k,v) values ('town','{"tz":"America/New_York","hearts":[250,500,850,1200,1650,2100,2700,3300,4050,4800],"maxHearts":10,"dayCap":100,"talk":20,"gift":{"love":80,"like":55,"ok":30,"dislike":-20,"hate":-40},"big":1.5,"bigAt":0.6,"people":{"opal":{"love":["rainbow","brook","crappie"],"like":["brown","perch","pumpkinseed","kokanee","walleye","atlanticsalmon"],"dislike":["carp","bowfin"],"hate":["bullshark","longnosegar"],"events":{"2":{"coins":500},"4":{"item":"coat_harlow"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_key"}}},"gus":{"love":["channel","flathead","bluecat"],"like":["carp","bowfin","drum","walleye","vundu","wels","redtail"],"dislike":["rainbow","brook","pumpkinseed"],"hate":["pinfish"],"events":{"2":{"coins":500},"4":{"item":"hat_gus"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_book"}}},"rosa":{"love":["walleye","perch","flounder"],"like":["crappie","bluegill","striper","rainbow","snapper","halibut","pompano","reddrum","cod"],"dislike":["carp","gar","longnosegar","spottedgar"],"hate":["bowfin","bullshark"],"events":{"2":{"coins":500},"4":{"item":"hat_chef"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_pot"}}},"mae":{"love":["bowfin","longnosegar","lakesturgeon","whitesturgeon","arapaima","sixgill"],"like":["spottedgar","gar","floridagar","muskie","pike","eel","burbot","icefish","notothen"],"dislike":["carp","northernsnakehead"],"hate":[],"events":{"2":{"coins":500},"4":{"item":"coat_lab"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_sonar"}}},"rex":{"love":["largemouth","muskie","marlin","peacock"],"like":["smallmouth","spotted","striper","pike","gt","bluefin"],"dislike":["perch","pumpkinseed","chub"],"hate":["bluegill"],"events":{"2":{"coins":500},"4":{"item":"hat_rex"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_ribbons"}}},"juno":{"love":["spottedgar","eel","sculpin","piranha","icefish"],"like":["bowfin","longnosegar","bullshark","carp","chub","pinfish","payara","goliathtiger","tigerfish"],"dislike":["rainbow","brown"],"hate":["walleye"],"events":{"2":{"coins":500},"4":{"item":"hat_juno"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_sub"}}},"silas":{"love":["striper","bluefish","halibut","reddrum"],"like":["flounder","spanish","pompano","sheepshead","cod","snapper","mahi","wahoo","yellowfin"],"dislike":["bluegill","pumpkinseed","crappie"],"hate":["carp"],"events":{"2":{"coins":500},"4":{"item":"coat_pea"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_wheel"}}},"birdie":{"far":"trail","love":["brook","kokanee","grayling"],"like":["rainbow","brown","perch","bluegill","pumpkinseed","cisco","whitefish"],"dislike":["carp","channel","drum"],"hate":["bullshark","flathead"],"events":{"2":{"coins":500},"4":{"item":"hat_bee"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_honey"}}},"ines":{"far":"road","love":["laketrout","burbot","whitefish"],"like":["walleye","pike","cisco","lakesturgeon","steelhead","chinook","coho"],"dislike":["bluegill","pumpkinseed"],"hate":["carp"],"events":{"2":{"coins":500},"4":{"item":"coat_hivis"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_gauge"}}},"hank":{"love":["smallmouth","brown","pike"],"like":["walleye","perch","channel","laketrout","chinook","coho"],"dislike":["pinfish","spot"],"hate":["bullshark"],"events":{"2":{"coins":500},"4":{"item":"pants_work"},"6":{"coins":5000},"8":{"coins":15000},"10":{"furn":"k_chair3"}}}},"projects":{"diner":{"name":"Reopen the Diner","who":"rosa","days":1,"coins":1500,"fish":{"bluegill":6,"perch":4,"crappie":3,"largemouth":2},"reward":{"coins":1000}},"museum":{"name":"Reopen the Museum","who":"mae","days":1,"coins":2500,"fish":{"bluegill":1,"pumpkinseed":1,"perch":1,"crappie":1,"largemouth":1,"smallmouth":1,"channel":1,"carp":1},"reward":{"coins":1500}},"shop":{"name":"Rebuild the Workshop","who":"hank","days":2,"coins":15000,"fish":{"smallmouth":6,"channel":5,"walleye":4,"brown":3},"reward":{"coins":3000}},"light":{"name":"Relight the Lighthouse","who":"silas","days":2,"needs":["shop"],"coins":60000,"fish":{"striper":5,"bluefish":5,"flounder":3,"reddrum":2},"reward":{"item":"hat_keeper"}},"road":{"name":"Clear the Dam Road","who":"hank","days":2,"needs":["shop"],"coins":40000,"fish":{"pike":5,"laketrout":3,"muskie":1},"reward":{"coins":5000}},"fest":{"name":"Bring Back Harlow Days","who":"opal","days":1,"needs":["diner","museum"],"coins":25000,"fish":{"crappie":10,"walleye":8,"rainbow":6},"reward":{"item":"coat_fest"}},"trail":{"name":"Clear the Woods Trail","who":"opal","days":1,"needs":["shop"],"coins":20000,"fish":{"bluegill":8,"pumpkinseed":4,"brown":3},"reward":{"coins":2500}},"boat":{"name":"Build Walt''s Boat","who":"hank","days":5,"needs":["shop","light","road"],"hearts":{"hank":8,"silas":8},"coins":250000,"fish":{"walleye":6,"pike":4,"muskie":2,"lakesturgeon":1},"reward":{"coins":0}}},"museum":{"perFish":2,"regions":{"home":5000,"northwoods":8000,"greatlakes":10000,"mississippi":10000,"everglades":15000,"keys":20000,"pnw":25000,"pacific":40000,"amazon":40000,"africa":40000,"eurasia":40000,"australia":40000,"arctic":60000,"southern":80000},"all":500000,"allItem":"hat_curator"},"jobs":{"n":3,"friend":30,"mult":2.5,"min":150},"cabin":{"up":[25000,150000],"mountFee":250,"mounts":24,"maxEach":9,"start":{"rug_blue":1,"table":1,"chair":1,"plant":1},"furni":{"rug_blue":{"name":"Blue rug","price":300,"w":4,"h":2,"flat":true},"rug_red":{"name":"Red rug","price":300,"w":4,"h":2,"flat":true},"rug_green":{"name":"Green rug","price":300,"w":2,"h":2,"flat":true},"table":{"name":"Wooden table","price":400,"w":2,"h":1},"chair":{"name":"Chair","price":150,"w":1,"h":1},"couch":{"name":"Couch","price":900,"w":2,"h":1},"armchair":{"name":"Armchair","price":500,"w":1,"h":1},"plant":{"name":"Potted plant","price":200,"w":1,"h":1},"lamp":{"name":"Floor lamp","price":350,"w":1,"h":1},"bookcase":{"name":"Bookcase","price":800,"w":2,"h":1},"tank":{"name":"Fish tank","price":2500,"w":2,"h":1},"desk":{"name":"Writing desk","price":700,"w":2,"h":1},"display":{"name":"Glass display case","price":1500,"w":2,"h":1},"stove":{"name":"Kitchen stove","price":3000,"w":2,"h":1},"crate":{"name":"Tackle crate","price":100,"w":1,"h":1},"barrel":{"name":"Barrel","price":100,"w":1,"h":1},"tree":{"name":"Winter tree","w":1,"h":1,"fest":true},"lantern":{"name":"Paper lantern","w":1,"h":1,"fest":true},"vase":{"name":"Vase of spring flowers","w":1,"h":1,"fest":true},"pumpkin":{"name":"Harvest pumpkin","w":1,"h":1,"fest":true},"bunting":{"name":"Festival bunting","w":1,"h":1,"wall":true,"fest":true},"k_key":{"name":"Key to the town","w":1,"h":1,"wall":true,"gift":true},"k_book":{"name":"The First-Fish Book","w":1,"h":1,"gift":true},"k_pot":{"name":"Abuela''s stew pot","w":1,"h":1,"gift":true},"k_sonar":{"name":"Framed sonar print","w":1,"h":1,"wall":true,"gift":true},"k_ribbons":{"name":"Nine red ribbons","w":1,"h":1,"wall":true,"gift":true},"k_sub":{"name":"SUB-1 (recovered)","w":1,"h":1,"gift":true},"k_wheel":{"name":"Ship''s wheel","w":1,"h":1,"wall":true,"gift":true},"k_chair3":{"name":"The three-legged chair","w":1,"h":1,"gift":true},"k_honey":{"name":"Jar of woods honey","w":1,"h":1,"gift":true},"k_gauge":{"name":"Brass depth gauge","w":1,"h":1,"wall":true,"gift":true},"k_lantern":{"name":"Walt''s lantern","w":1,"h":1,"gift":true},"k_diary":{"name":"Walt''s diary, bound","w":1,"h":1,"gift":true},"frame1":{"name":"Painting: goldfish","price":250,"w":1,"h":1,"wall":true},"frame2":{"name":"Painting: old pike","price":250,"w":1,"h":1,"wall":true},"frame3":{"name":"Painting: sunfish","price":250,"w":1,"h":1,"wall":true},"window":{"name":"Window","price":300,"w":1,"h":1,"wall":true},"clock":{"name":"Wall clock","price":400,"w":1,"h":1,"wall":true}}},"fests":{"winter":{"name":"Winter Lights","from":[12,18],"to":[1,2],"tasks":[{"sp":"perch","n":5,"tix":3},{"sp":"crappie","n":5,"tix":3},{"sp":"rainbow","n":3,"tix":3},{"sp":"walleye","n":3,"tix":4},{"sp":"pike","n":2,"tix":5},{"sp":"laketrout","n":1,"tix":6}],"shop":[{"item":"hat_earmuffs","tix":6},{"item":"coat_winter","tix":8},{"furn":"tree","tix":5},{"furn":"lantern","tix":5}]},"spring":{"name":"The Spring Run","from":[4,10],"to":[4,20],"tasks":[{"sp":"rainbow","n":4,"tix":3},{"sp":"brook","n":3,"tix":3},{"sp":"crappie","n":5,"tix":3},{"sp":"walleye","n":3,"tix":4},{"sp":"smallmouth","n":3,"tix":5},{"sp":"steelhead","n":1,"tix":6}],"shop":[{"item":"hat_blossom","tix":6},{"item":"coat_slicker","tix":8},{"furn":"vase","tix":5},{"furn":"lantern","tix":5}]},"summer":{"name":"Harlow Days","from":[7,1],"to":[7,11],"tasks":[{"sp":"bluegill","n":8,"tix":3},{"sp":"largemouth","n":4,"tix":3},{"sp":"channel","n":4,"tix":3},{"sp":"carp","n":2,"tix":4},{"sp":"striper","n":2,"tix":5},{"sp":"flathead","n":1,"tix":6}],"shop":[{"item":"hat_harlow","tix":6},{"item":"coat_parade","tix":8},{"furn":"bunting","tix":5},{"furn":"lantern","tix":5}]},"fall":{"name":"Harvest Fish Fry","from":[10,10],"to":[10,20],"tasks":[{"sp":"perch","n":6,"tix":3},{"sp":"brown","n":3,"tix":3},{"sp":"smallmouth","n":4,"tix":3},{"sp":"coho","n":1,"tix":4},{"sp":"chinook","n":1,"tix":5},{"sp":"muskie","n":1,"tix":6}],"shop":[{"item":"hat_harvest","tix":6},{"item":"coat_flannel","tix":8},{"furn":"pumpkin","tix":5},{"furn":"lantern","tix":5}]}},"meals":{"fry":{"name":"Panfish fry","hearts":0,"mins":30,"fish":{"bluegill":2},"buff":{"sell":3}},"chowder":{"name":"Lake chowder","hearts":1,"mins":45,"fish":{"perch":2,"crappie":1},"buff":{"bite":5}},"tacos":{"name":"Catfish tacos","hearts":2,"mins":60,"fish":{"channel":2},"bag":{"herb":1},"buff":{"sell":5}},"smoked":{"name":"Smoked trout","hearts":3,"mins":60,"fish":{"rainbow":2},"bag":{"herb":1},"buff":{"size":3}},"pie":{"name":"Wild berry pie","hearts":4,"mins":60,"bag":{"berry":4},"buff":{"bite":8}},"walleye":{"name":"Walleye and mushrooms","hearts":5,"mins":90,"fish":{"walleye":2},"bag":{"mushroom":2},"buff":{"sell":8}},"stew":{"name":"Abuela''s fish stew","hearts":6,"mins":120,"fish":{"walleye":1,"perch":2,"channel":1},"bag":{"mint":1},"buff":{"luck":25}},"feast":{"name":"The Captain''s feast","hearts":8,"mins":120,"fish":{"striper":2,"halibut":1},"bag":{"mushroom":2,"herb":2},"buff":{"sell":10,"bite":5}}},"forage":{"max":30,"items":{"berry":{"name":"Wild berries"},"mushroom":{"name":"Mushrooms"},"herb":{"name":"Wild herbs"},"mint":{"name":"River mint"}},"spots":{"w1":["berry","trail"],"w2":["berry","trail"],"w3":["mushroom","trail"],"w4":["mushroom","trail"],"w5":["herb","trail"],"w6":["herb","trail"],"w7":["berry","trail"],"w8":["mushroom","trail"],"d1":["herb","road"],"d2":["mushroom","road"],"d3":["mint","road"],"d4":["berry","road"],"d5":["herb","road"]}},"mail":{"welcome":{"from":"opal","when":{},"gift":{"coins":250}},"gus":{"from":"gus","when":{"hearts":{"gus":1}},"gift":{"coins":300}},"county":{"from":null,"when":{"met":8},"gift":{}},"diner":{"from":"rosa","when":{"done":"diner"},"gift":{"coins":500}},"museum":{"from":"mae","when":{"mus":10},"gift":{"coins":2000}},"rex":{"from":"rex","when":{"hearts":{"rex":3}},"gift":{}},"opal2":{"from":"opal","when":{"done":"shop"},"gift":{"coins":1000}},"hank":{"from":"hank","when":{"cabin":2},"gift":{"furn":"lamp"}},"juno":{"from":"juno","when":{"hearts":{"juno":5}},"gift":{"furn":"crate"}},"silas":{"from":"silas","when":{"done":"light"},"gift":{"coins":3000}},"ines":{"from":"ines","when":{"done":"road"},"gift":{}},"birdie":{"from":"birdie","when":{"hearts":{"birdie":2}},"gift":{"bag":{"berry":3}}},"walt":{"from":null,"when":{"fin":true},"gift":{"coins":25000}}},"finale":{"needs":"boat","everyone":["opal","gus","rosa","mae","rex","juno","silas","hank","birdie","ines"],"hearts":8,"days":7,"reward":{"item":"hat_walt","furn":"k_lantern","coins":50000}},"bell":{"mins":60,"buff":{"luck":20,"size":2}},"diary":{"pages":24,"reward":{"furn":"k_diary","coins":20000}}}'::jsonb) on conflict (k) do update set v=excluded.v;
 update derbies d set species = (select v -> 'special' -> d.key ->> 'sp' from config where k = 'derby') where not awarded and (select v -> 'special' -> d.key ->> 'sp' from config where k = 'derby') is not null;
 update spots set app_min='1.2', app_fallback='basslake' where id='santeecooper';
 update spots set app_min='1.2', app_fallback='basslake' where id='toledobend';
@@ -2355,6 +2355,19 @@ begin
   return t;
 end $$;
 
+-- The points a friendship needs for this many hearts (each heart takes longer than the last).
+create or replace function public.oc_town_need(p_hearts int) returns int language sql stable as $$
+  select case when p_hearts <= 0 then 0 else coalesce((oc_town_cfg() -> 'hearts' ->> (p_hearts - 1))::int, 2147483647) end $$;
+-- Add friendship points to one person's record. A friendship can only grow by dayCap in one day (Harlow time), whatever you do,
+-- so the story cannot be rushed. Losing points (a fish they hate) is never capped.
+create or replace function public.oc_town_gain(h jsonb, p_gain int) returns jsonb language plpgsql stable as $$
+declare cfg jsonb := oc_town_cfg(); today text := oc_town_day(); used int; g int; cap int := coalesce((cfg ->> 'dayCap')::int, 1000000); top int := (cfg -> 'hearts' ->> -1)::int; pts int := coalesce((h ->> 'p')::int, 0);
+begin
+  used := case when h ->> 'd' = today then coalesce((h ->> 'n')::int, 0) else 0 end;
+  g := case when p_gain > 0 then greatest(0, least(p_gain, cap - used)) else p_gain end;
+  return h || jsonb_build_object('p', greatest(0, least(top, pts + g)), 'd', today, 'n', used + greatest(g, 0));
+end $$;
+
 -- Some people live out of town (far = the project that opens the way to them): you cannot talk to them before then.
 create or replace function public.oc_town_reach(p public.players, p_npc text) returns void language plpgsql stable as $$
 declare far text := oc_town_cfg() -> 'people' -> p_npc ->> 'far';
@@ -2369,10 +2382,10 @@ begin
   p := oc_auth(p_pid, p_secret);
   if not (coalesce(cfg -> 'people', '{}'::jsonb) ? p_npc) then perform oc_fail('nobody by that name lives here'); end if;
   perform oc_town_reach(p, p_npc);
-  h := coalesce(p.town -> 'h' -> p_npc, '{}'::jsonb); top := (cfg ->> 'heart')::int * (cfg ->> 'maxHearts')::int;
+  h := coalesce(p.town -> 'h' -> p_npc, '{}'::jsonb); top := coalesce((h ->> 'p')::int, 0);
   if h ->> 't' is distinct from today then
-    gain := (cfg ->> 'talk')::int;
-    h := h || jsonb_build_object('p', least(top, coalesce((h ->> 'p')::int, 0) + gain), 't', today);
+    h := oc_town_gain(h, (cfg ->> 'talk')::int) || jsonb_build_object('t', today);
+    gain := (h ->> 'p')::int - top;
   end if;
   t := oc_town_set(p_pid, 'h', p_npc, h);
   return jsonb_build_object('gain', gain, 'town', t, 'day', today);
@@ -2395,11 +2408,11 @@ begin
   gain := (cfg -> 'gift' ->> taste)::int;
   select max_lb into mx from species where id = f.species;
   if gain > 0 and mx is not null and f.lb >= mx * (cfg ->> 'bigAt')::numeric then gain := round(gain * (cfg ->> 'big')::numeric); big := true; end if;
-  top := (cfg ->> 'heart')::int * (cfg ->> 'maxHearts')::int;
-  h := h || jsonb_build_object('p', greatest(0, least(top, coalesce((h ->> 'p')::int, 0) + gain)), 'g', today, 'k', coalesce(h -> 'k', '{}'::jsonb) || jsonb_build_object(f.species, taste));
+  top := coalesce((h ->> 'p')::int, 0);
+  h := oc_town_gain(h, gain) || jsonb_build_object('g', today, 'k', coalesce(h -> 'k', '{}'::jsonb) || jsonb_build_object(f.species, taste));
   delete from fish where id = f.id;
   t := oc_town_set(p_pid, 'h', p_npc, h);
-  return jsonb_build_object('taste', taste, 'gain', gain, 'big', big, 'sp', f.species, 'town', t);
+  return jsonb_build_object('taste', taste, 'gain', (h ->> 'p')::int - top, 'capped', gain > 0 and (h ->> 'p')::int - top < gain, 'big', big, 'sp', f.species, 'town', t);
 end $$;
 
 -- A friendship scene has played: mark it seen and hand over its reward. Each scene pays once.
@@ -2410,7 +2423,7 @@ begin
   ev := cfg -> 'people' -> p_npc -> 'events' -> (p_hearts::text);
   if ev is null then perform oc_fail('no such scene'); end if;
   h := coalesce(p.town -> 'h' -> p_npc, '{}'::jsonb);
-  if coalesce((h ->> 'p')::int, 0) < p_hearts * (cfg ->> 'heart')::int then perform oc_fail('you are not close enough friends yet'); end if;
+  if coalesce((h ->> 'p')::int, 0) < oc_town_need(p_hearts) then perform oc_fail('you are not close enough friends yet'); end if;
   if coalesce(h -> 'e', '[]'::jsonb) @> to_jsonb(p_hearts) then perform oc_fail('you have already seen that'); end if;
   v_coins := coalesce((ev ->> 'coins')::bigint, 0); v_item := ev ->> 'item';
   if v_item is not null and not exists (select 1 from items i where i.id = v_item) then v_item := null; end if;
@@ -2439,17 +2452,18 @@ end $$;
 
 -- Put fish and coins into a project. Fish that the project does not need (or has enough of) are left in your bucket.
 create or replace function public.town_give(p_pid uuid, p_secret text, p_project text, p_fish bigint[], p_coins bigint default 0) returns jsonb language plpgsql security definer set search_path = public as $$
-declare p public.players; cfg jsonb := oc_town_cfg(); pr jsonb; b jsonb; f public.fish; want int; have int; used int := 0; amt bigint; need_coins bigint; done boolean := true; sp text; t jsonb; dep text;
+declare p public.players; cfg jsonb := oc_town_cfg(); pr jsonb; b jsonb; f public.fish; want int; have int; used int := 0; amt bigint; need_coins bigint; done boolean := true; sp text; t jsonb; dep text; v_ready timestamptz;
 begin
   p := oc_auth(p_pid, p_secret);
   pr := cfg -> 'projects' -> p_project;
   if pr is null then perform oc_fail('no such project'); end if;
   if coalesce(p.town -> 'done', '[]'::jsonb) ? p_project then perform oc_fail('that is already finished'); end if;
+  if coalesce(p.town -> 'wip', '{}'::jsonb) ? p_project then perform oc_fail('that is already being built'); end if;
   for dep in select jsonb_array_elements_text(coalesce(pr -> 'needs', '[]'::jsonb)) loop
     if not (coalesce(p.town -> 'done', '[]'::jsonb) ? dep) then perform oc_fail('something else has to be finished first'); end if;
   end loop;
   for dep in select jsonb_object_keys(coalesce(pr -> 'hearts', '{}'::jsonb)) loop
-    if coalesce((p.town -> 'h' -> dep ->> 'p')::int, 0) < (pr -> 'hearts' ->> dep)::int * (cfg ->> 'heart')::int then perform oc_fail('you are not close enough friends yet'); end if;
+    if coalesce((p.town -> 'h' -> dep ->> 'p')::int, 0) < oc_town_need((pr -> 'hearts' ->> dep)::int) then perform oc_fail('you are not close enough friends yet'); end if;
   end loop;
   b := coalesce(p.town -> 'b' -> p_project, '{}'::jsonb);
   for f in select * from fish where id = any(coalesce(p_fish, '{}'::bigint[])) and pid = p_pid and not released and legend_id is null and variant is null order by lb for update loop
@@ -2462,12 +2476,30 @@ begin
   if coalesce((b ->> '$')::bigint, 0) < coalesce((pr ->> 'coins')::bigint, 0) then done := false; end if;
   for sp in select jsonb_object_keys(pr -> 'fish') loop if coalesce((b ->> sp)::int, 0) < (pr -> 'fish' ->> sp)::int then done := false; end if; end loop;
   t := oc_town_set(p_pid, 'b', p_project, b);
-  if done then
+  if done and coalesce((pr ->> 'days')::numeric, 0) > 0 then            -- everything is handed over: the work starts, and takes real days
+    v_ready := now() + ((pr ->> 'days')::numeric * interval '1 day'); done := false;
+    update players set town = jsonb_set(town, '{wip}', coalesce(town -> 'wip', '{}'::jsonb) || jsonb_build_object(p_project, v_ready)) where pid = p_pid returning town into t;
+  elsif done then
     update players set town = jsonb_set(town, '{done}', coalesce(town -> 'done', '[]'::jsonb) || to_jsonb(p_project)) where pid = p_pid returning town into t;
     perform oc_town_grant(p_pid, coalesce(pr -> 'reward', '{}'::jsonb));
   end if;
-  return jsonb_build_object('used', used, 'paid', amt, 'done', done, 'reward', case when done then pr -> 'reward' else null end, 'town', t,
+  return jsonb_build_object('used', used, 'paid', amt, 'done', done, 'ready', v_ready, 'now', now(), 'reward', case when done then pr -> 'reward' else null end, 'town', t,
     'coins', (select coins from players where pid = p_pid), 'items', (select to_jsonb(pl.items) from players pl where pl.pid = p_pid));
+end $$;
+
+-- The work on a project is finished (its days are up): go and see it. This is when it opens and its thank-you is paid.
+create or replace function public.town_finish(p_pid uuid, p_secret text, p_project text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; pr jsonb; v_ready timestamptz;
+begin
+  p := oc_auth(p_pid, p_secret);
+  pr := oc_town_cfg() -> 'projects' -> p_project;
+  v_ready := (p.town -> 'wip' ->> p_project)::timestamptz;
+  if pr is null or v_ready is null then perform oc_fail('nothing is being built there'); end if;
+  if v_ready > now() then perform oc_fail('the work is not finished yet'); end if;
+  update players set town = jsonb_set(town #- array['wip', p_project], '{done}', coalesce(town -> 'done', '[]'::jsonb) || to_jsonb(p_project)) where pid = p_pid;
+  perform oc_town_grant(p_pid, coalesce(pr -> 'reward', '{}'::jsonb));
+  select * into p from players where pid = p_pid;
+  return jsonb_build_object('done', true, 'reward', pr -> 'reward', 'town', p.town, 'coins', p.coins, 'items', to_jsonb(p.items));
 end $$;
 
 -- ---- the museum ----
@@ -2548,11 +2580,11 @@ begin
   delete from fish where id = any(ids);
   j := case when (p.town -> 'j' ->> 'day') = today then p.town -> 'j' else jsonb_build_object('day', today, 'done', '[]'::jsonb) end;
   j := jsonb_set(j, '{done}', (j -> 'done') || to_jsonb(p_i));
-  h := coalesce(p.town -> 'h' -> (job ->> 'npc'), '{}'::jsonb); top := (cfg ->> 'heart')::int * (cfg ->> 'maxHearts')::int;
-  h := h || jsonb_build_object('p', least(top, coalesce((h ->> 'p')::int, 0) + (cfg -> 'jobs' ->> 'friend')::int));
+  h := coalesce(p.town -> 'h' -> (job ->> 'npc'), '{}'::jsonb); top := coalesce((h ->> 'p')::int, 0);
+  h := oc_town_gain(h, (cfg -> 'jobs' ->> 'friend')::int); top := (h ->> 'p')::int - top;
   update players set coins = coins + (job ->> 'pay')::bigint, town = jsonb_set(jsonb_set(town, '{j}', j), '{h}', coalesce(town -> 'h', '{}'::jsonb) || jsonb_build_object(job ->> 'npc', h)) where pid = p_pid returning town into t;
   p.town := t;
-  return jsonb_build_object('pay', (job ->> 'pay')::bigint, 'coins', p.coins + (job ->> 'pay')::bigint, 'friend', (cfg -> 'jobs' ->> 'friend')::int, 'npc', job ->> 'npc', 'town', t, 'jobs', oc_town_jobs(p));
+  return jsonb_build_object('pay', (job ->> 'pay')::bigint, 'coins', p.coins + (job ->> 'pay')::bigint, 'friend', top, 'npc', job ->> 'npc', 'town', t, 'jobs', oc_town_jobs(p));
 end $$;
 
 -- ---- your cabin ----
@@ -2789,7 +2821,7 @@ begin
   m := cfg -> 'meals' -> p_meal;
   if m is null then perform oc_fail('nobody knows that recipe'); end if;
   if (p.town -> 'h' -> 'rosa' ->> 't') is null then perform oc_fail('you have not met the cook yet'); end if;
-  if coalesce((p.town -> 'h' -> 'rosa' ->> 'p')::int, 0) < (m ->> 'hearts')::int * (cfg ->> 'heart')::int then perform oc_fail('Rosa has not taught you that one yet'); end if;
+  if coalesce((p.town -> 'h' -> 'rosa' ->> 'p')::int, 0) < oc_town_need((m ->> 'hearts')::int) then perform oc_fail('Rosa has not taught you that one yet'); end if;
   bag := coalesce(p.town -> 'bag', '{}'::jsonb);
   for k in select jsonb_object_keys(coalesce(m -> 'bag', '{}'::jsonb)) loop
     if coalesce((bag ->> k)::int, 0) < (m -> 'bag' ->> k)::int then perform oc_fail('you are missing something for that'); end if;
@@ -2813,7 +2845,7 @@ declare cfg jsonb := oc_town_cfg(); k text;
 begin
   if p_when ? 'done' and not (coalesce(p.town -> 'done', '[]'::jsonb) ? (p_when ->> 'done')) then return false; end if;
   if p_when ? 'hearts' then for k in select jsonb_object_keys(p_when -> 'hearts') loop
-    if coalesce((p.town -> 'h' -> k ->> 'p')::int, 0) < (p_when -> 'hearts' ->> k)::int * (cfg ->> 'heart')::int then return false; end if;
+    if coalesce((p.town -> 'h' -> k ->> 'p')::int, 0) < oc_town_need((p_when -> 'hearts' ->> k)::int) then return false; end if;
   end loop; end if;
   if p_when ? 'met' and (select count(*) from jsonb_each(coalesce(p.town -> 'h', '{}'::jsonb)) e where e.value ? 't') < (p_when ->> 'met')::int then return false; end if;
   if p_when ? 'mus' and jsonb_array_length(coalesce(p.town -> 'mus', '[]'::jsonb)) < (p_when ->> 'mus')::int then return false; end if;
@@ -2845,23 +2877,60 @@ begin
 end $$;
 
 -- ---- the end of the story ----
--- The night on the lake: the boat has to be built and every one of your friends has to have said they are coming.
-create or replace function public.town_finale(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
-declare p public.players; cfg jsonb := oc_town_cfg(); f jsonb; k text;
+-- Is everything ready for the night on the lake? The boat has to be built and every one of your friends has to have said they are coming.
+create or replace function public.oc_town_ready(p public.players) returns void language plpgsql stable as $$
+declare f jsonb := oc_town_cfg() -> 'finale'; k text;
 begin
-  p := oc_auth(p_pid, p_secret);
-  f := cfg -> 'finale';
   if f is null then perform oc_fail('that part of the story is not written yet'); end if;
   if (p.town ->> 'fin') is not null then perform oc_fail('you have already done that'); end if;
   if not (coalesce(p.town -> 'done', '[]'::jsonb) ? (f ->> 'needs')) then perform oc_fail('the boat is not built yet'); end if;
   for k in select jsonb_array_elements_text(f -> 'everyone') loop
     if not (coalesce(p.town -> 'h' -> k -> 'e', '[]'::jsonb) @> to_jsonb((f ->> 'hearts')::int)) then perform oc_fail('not everyone is ready yet'); end if;
   end loop;
+end $$;
+-- Send word to the dam. Stilling the lake takes days (finale.days); the boat can go out when they are up.
+create or replace function public.town_night(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; f jsonb := oc_town_cfg() -> 'finale'; v_ready timestamptz; t jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  perform oc_town_ready(p);
+  if (p.town ->> 'night') is not null then perform oc_fail('word has already been sent'); end if;
+  v_ready := now() + (coalesce((f ->> 'days')::numeric, 0) * interval '1 day');
+  update players set town = town || jsonb_build_object('night', v_ready) where pid = p_pid returning town into t;
+  return jsonb_build_object('ready', v_ready, 'now', now(), 'town', t);
+end $$;
+-- The night on the lake itself.
+create or replace function public.town_finale(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg(); f jsonb; k text;
+begin
+  p := oc_auth(p_pid, p_secret);
+  f := cfg -> 'finale';
+  perform oc_town_ready(p);
+  if coalesce((f ->> 'days')::numeric, 0) > 0 then
+    if (p.town ->> 'night') is null then perform oc_fail('send word to the dam first'); end if;
+    if (p.town ->> 'night')::timestamptz > now() then perform oc_fail('the lake is not still yet'); end if;
+  end if;
   update players set town = town || jsonb_build_object('fin', oc_town_day()) where pid = p_pid;
   perform oc_town_grant(p_pid, coalesce(f -> 'reward', '{}'::jsonb));
   select * into p from players where pid = p_pid;
   return jsonb_build_object('reward', f -> 'reward', 'town', p.town, 'coins', p.coins, 'items', to_jsonb(p.items));
 end $$;
+-- Pick up today's page of your grandfather's diary. One page a day (Harlow time), in order. players.town.diary: {"n": pages found, "d": day of the last one}
+create or replace function public.town_page(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg() -> 'diary'; today text := oc_town_day(); n int; total int; fin boolean := false;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if cfg is null then perform oc_fail('there is nothing to find'); end if;
+  n := coalesce((p.town -> 'diary' ->> 'n')::int, 0); total := (cfg ->> 'pages')::int;
+  if n >= total then perform oc_fail('you have found every page'); end if;
+  if p.town -> 'diary' ->> 'd' = today then perform oc_fail('you have already found today''s page'); end if;
+  n := n + 1; fin := n >= total;
+  update players set town = jsonb_set(town, '{diary}', jsonb_build_object('n', n, 'd', today)) where pid = p_pid;
+  if fin then perform oc_town_grant(p_pid, coalesce(cfg -> 'reward', '{}'::jsonb)); end if;
+  select * into p from players where pid = p_pid;
+  return jsonb_build_object('n', n, 'done', fin, 'reward', case when fin then cfg -> 'reward' else null end, 'town', p.town, 'coins', p.coins);
+end $$;
+
 -- Ring the bell on the beach: once a day, after the story is finished.
 create or replace function public.town_bell(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
 declare p public.players; cfg jsonb := oc_town_cfg() -> 'bell'; today text := oc_town_day(); v_until timestamptz; t jsonb;

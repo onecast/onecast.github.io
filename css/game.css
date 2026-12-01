@@ -827,3 +827,5 @@ body.in-town .tipbox,body.in-town .coach,body.in-town .app-banner{display:none}
 .letter-h{font:10px/1.4 var(--pixel);color:#8A2E2E;margin-bottom:10px}
 .letter p{margin:0 0 9px}
 .letter p:last-child{margin-bottom:0}
+.chip.buff.ready{border-color:var(--gold)}
+.chip.buff.ready .t{color:var(--gold)}

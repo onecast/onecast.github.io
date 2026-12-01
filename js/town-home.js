@@ -20,7 +20,7 @@ TW.cabinDoor=function(){ var s=SIZE[lvl()]; return [Math.floor(s[0]/2)-1,s[1]-2]
 /* the picture for each kind of furniture */
 var SPR={rug_blue:function(){ return IN.rug('blue',4,2); },rug_red:function(){ return IN.rug('red',4,2); },rug_green:function(){ return IN.rug('green',2,2); },table:IN.table,chair:IN.chair,couch:IN.couch,armchair:IN.armchair,plant:IN.plant,lamp:IN.lamp,
   bookcase:IN.bookcase,tank:IN.tank,desk:IN.desk,display:function(){ return IN.display(1); },stove:IN.stove,crate:O.crate,barrel:O.barrel,tree:IN.tree,
-  lantern:IN.lantern,vase:IN.vase,pumpkin:IN.pumpkin,bunting:IN.bunting,k_key:IN.kkey,k_book:IN.kbook,k_pot:IN.kpot,k_sonar:IN.ksonar,k_ribbons:IN.kribbons,k_sub:IN.ksub,k_wheel:IN.kwheel,k_chair3:IN.kchair3,k_honey:IN.khoney,k_gauge:IN.kgauge,k_lantern:IN.wlantern,frame1:function(){ return IN.frame(1); },frame2:function(){ return IN.frame(2); },frame3:function(){ return IN.frame(3); },window:IN.window,clock:IN.clock};
+  lantern:IN.lantern,vase:IN.vase,pumpkin:IN.pumpkin,bunting:IN.bunting,k_key:IN.kkey,k_book:IN.kbook,k_pot:IN.kpot,k_sonar:IN.ksonar,k_ribbons:IN.kribbons,k_sub:IN.ksub,k_wheel:IN.kwheel,k_chair3:IN.kchair3,k_honey:IN.khoney,k_gauge:IN.kgauge,k_lantern:IN.wlantern,k_diary:IN.kdiary,frame1:function(){ return IN.frame(1); },frame2:function(){ return IN.frame(2); },frame3:function(){ return IN.frame(3); },window:IN.window,clock:IN.clock};
 function sprOf(it,mounts){ if(it.id==='mount'){ var mt=(mounts||[])[it.m]||{sp:'bluegill',lb:1}; return function(){ return IN.mount(mt.sp,mt.lb,mt.v); }; } return SPR[it.id]; }
 TW.furnSprite=function(id){ return SPR[id](); };
 

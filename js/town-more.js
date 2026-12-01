@@ -15,20 +15,24 @@ function first(id){ return TW.firstName(id); }
 
 /* ---------- what is helping your fishing right now ---------- */
 function left(o){ if(!o||!o.until) return 0; var ms=Date.parse(o.until)-N.now(); return ms>0?ms:0; }
-function mins(ms){ var m=Math.ceil(ms/60000); return m>=60?Math.floor(m/60)+'h'+(m%60?' '+(m%60)+'m':''):m+'m'; }
+function mins(ms){ var m=Math.ceil(ms/60000); if(m>=1440){ var d=Math.floor(m/1440), h=Math.floor(m%1440/60); return d+'d'+(h?' '+h+'h':''); } return m>=60?Math.floor(m/60)+'h'+(m%60?' '+(m%60)+'m':''):m+'m'; }
 function buffText(b){ var out=[]; if(b.sell) out.push('fish sell for '+b.sell+'% more'); if(b.bite) out.push('bites come '+b.bite+'% sooner'); if(b.size) out.push('fish run '+b.size+'% bigger'); if(b.luck) out.push('legends are '+b.luck+'% likelier'); return out.join(', '); }
 TW.buffText=buffText;
 /* the meal and the blessing that are working right now: [{k, name, text, ms}] */
 TW.buffs=function(){ var s=st(), out=[], m=s.meal&&D.TOWN.meals[s.meal.id], ms=left(s.meal);
   if(m&&ms) out.push({k:'MEAL',name:m.name,text:buffText(m.buff),ms:ms});
   ms=left(s.bless); if(ms) out.push({k:'BELL',name:'The Warden\'s blessing',text:buffText(D.TOWN.bell.buff),ms:ms});
+  // building work in town (the one that is ready, or else the soonest), and the wait for the night on the lake
+  var w=Object.keys(s.wip||{}).filter(function(id){ return D.TOWN.projects[id]; }).map(function(id){ return {id:id,ms:Date.parse(s.wip[id])-N.now()}; }).sort(function(a,b){ return a.ms-b.ms; })[0];
+  if(w) out.push({k:'WORK',name:D.TOWN.projects[w.id].name,text:w.ms>0?'the work is going on in Harlow':'the work is finished. Go to Harlow and see it',ms:w.ms,done:w.ms<=0});
+  if(s.night&&!s.fin){ ms=Date.parse(s.night)-N.now(); out.push({k:'NIGHT',name:'The night on the lake',text:ms>0?'Ines is closing the gates on the dam':'the lake is still. Go to Walt\'s boat at the harbor',ms:ms,done:ms<=0}); }
   return out; };
 function chips(box,pre){ if(!box) return; var list=TW.buffs(), old=box.querySelectorAll('.chip.buff'), i;
   for(i=0;i<Math.max(old.length,list.length);i++){ var c=old[i], b=list[i];
     if(!b){ c.remove(); continue; }
     if(!c){ c=el('button','chip btn buff'); c.type='button'; box.appendChild(c); }
-    c.innerHTML='<span class="k">'+b.k+'</span><span class="t">'+mins(b.ms)+'</span>'; c.title=b.name+': '+b.text;
-    (function(b){ c.onclick=function(){ G().toast(b.name+': '+b.text+'. '+mins(b.ms)+' left.',4200,'info'); }; })(b); } }
+    c.innerHTML='<span class="k">'+b.k+'</span><span class="t">'+(b.done?'READY':mins(b.ms))+'</span>'; c.title=b.name+': '+b.text; c.classList.toggle('ready',!!b.done);
+    (function(b){ c.onclick=function(){ G().toast(b.name+': '+b.text+'.'+(b.done?'':' '+mins(b.ms)+' left.'),4200,'info'); }; })(b); } }
 function tickChips(){ var g=G(); if(!g||!g.s) return; chips(document.querySelector('.hud .chips')); chips(document.querySelector('.town-top .chips')); }
 setInterval(tickChips,5000);
 var oh=TW.hud; TW.hud=function(){ oh.apply(TW,arguments); tickChips(); };
@@ -100,7 +104,13 @@ TW.waltBoat=function(){ var s=st();
   var miss=missing();
   if(miss.length) return TW.say(null,['The PROMISE. Wide and flat, with a winch that could lift a truck and a padded cradle in the stern. Hank built her exactly to your grandfather\'s plans.','She is ready. But this is not a job for one person. Walt was very clear about that.',
     'Still to say they are coming: '+miss.map(function(id){ var fr=TW.friend(id); return fr&&fr.t?first(id):'someone you have not met'; }).join(', ')+'. (Each of them will tell you at '+D.TOWN.finale.hearts+' hearts.)']);
-  return TW.say(null,[{t:'The PROMISE is ready, and so is everybody else. The lake is flat calm. Go out tonight?',pick:[{t:'CAST OFF',gold:true,fn:function(){ TW.endTalk(true); night(); }},{t:'NOT YET',fn:function(){}}]}]); };
+  var days=D.TOWN.finale.days||0, ms=s.night?Date.parse(s.night)-N.now():0;
+  if(days&&!s.night) return TW.say(null,['The PROMISE is ready, and everybody has said they are coming.',{t:'All that is left is the lake itself. Ines has to close every gate on the dam, slowly, and let the water go still. That takes '+days+' days. Send word up to the dam?',pick:[{t:'SEND WORD TO INES',gold:true,fn:function(){ TW.endTalk(true); sendWord(); }},{t:'NOT YET',fn:function(){}}]}]);
+  if(ms>0) return TW.say(null,['The PROMISE is loaded: new chain in the locker, SUB-4 lashed down in the bow, Rosa\'s biggest pot wedged in by the wheelhouse.','Up at the dam the gates are coming down one by one. The lake will be still in '+TW.span(ms)+'.']);
+  return TW.say(null,[{t:'The lake is as flat as a plate, and there is not a breath of wind. Everybody is here. Go out tonight?',pick:[{t:'CAST OFF',gold:true,fn:function(){ TW.endTalk(true); night(); }},{t:'NOT YET',fn:function(){}}]}]); };
+function sendWord(){ var g=G(), days=D.TOWN.finale.days; N.me('town_night').then(function(r){ apply(r);
+    return TW.scene([[null,'You walk up the dam road and tell her yourself.'],['ines',days+' days. I close them one at a time, a quarter turn a day, or the old girl groans.'],['ines','Tell them all to be ready. And tell that boy with the sunglasses to leave his rod at home.'],[null,'That evening a lamp flashes twice from the top of the dam. It has started.']]); })
+  .then(function(){ g.toast('The night on the lake is in '+days+' days.',4200,'good'); if(root.NATIVE) root.NATIVE.buzz('big'); }).catch(g.fail); }
 function night(){ var g=G(); TW.forceHour=23; TW.fade=0; TW.busy=true; TW.fadeDir=1;
   TW.afterFade=function(){ TW.fadeDir=-1; TW.busy=false; setTimeout(function(){
     TW.scene(TW.FINALE).then(function(){ return N.me('town_finale'); }).then(function(r){ apply(r); TW.forceHour=null; TW.busy=true; TW.fadeDir=1;

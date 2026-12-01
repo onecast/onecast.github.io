@@ -831,21 +831,26 @@ console.log('Harlow: friendship, gifts and scenes');
   sql(`update players set town=jsonb_set(town,'{h,gus,g}','"2020-01-01"') where pid='${P.pid}'`);
   r=rpc('town_gift',[P.pid,P.secret,'gus',fish('rainbow',2)]); ok(r.taste==='dislike'&&r.gain===-20&&pts('gus')===80,'he does not care for trout: -20');
   const big=+sql(`select max_lb from species where id='walleye'`);
-  r=rpc('town_gift',[P.pid,P.secret,'rosa',fish('walleye',big*0.7)]); ok(r.taste==='love'&&r.big===true&&r.gain===120,'a big one counts 1.5x');
-  r=rpc('town_gift',[P.pid,P.secret,'mae',fish('bluegill',0.5)]); ok(r.taste==='ok'&&r.gain===20,'a fish they have no opinion on: +20');
+  r=rpc('town_gift',[P.pid,P.secret,'rosa',fish('walleye',big*0.7)]); ok(r.taste==='love'&&r.big===true&&r.gain===100&&r.capped===true&&pts('rosa')===100,'a big one counts 1.5x (120), but one friendship can only grow 100 in a day');
+  sql(`update players set town=jsonb_set(town,'{h,rosa,g}','"2020-01-01"') where pid='${P.pid}'`); r=rpc('town_gift',[P.pid,P.secret,'rosa',fish('walleye',1)]); ok(r.gain===0&&r.capped&&pts('rosa')===100&&rpc('town_talk',[P.pid,P.secret,'rosa']).gain===0,'nothing more that day, whatever you try');
+  sql(`update players set town=jsonb_set(jsonb_set(town,'{h,rosa,g}','"2020-01-01"'),'{h,rosa,d}','"2020-01-01"') where pid='${P.pid}'`); r=rpc('town_gift',[P.pid,P.secret,'rosa',fish('walleye',1)]); ok(r.gain===80&&pts('rosa')===180,'the next day it grows again');
+  r=rpc('town_gift',[P.pid,P.secret,'mae',fish('bluegill',0.5)]); ok(r.taste==='ok'&&r.gain===30,'a fish they have no opinion on: +30');
   r=rpc('town_gift',[P.pid,P.secret,'rex',fish('bluegill',0.5)]); ok(r.taste==='hate'&&pts('rex')===0,'friendship never goes below zero');
   const lid=sql(`select id from legends limit 1`); const lf=fish('largemouth',9,['legend_id',lid]);
   ok(rpc('town_gift',[P.pid,P.secret,'silas',lf]).error==='a legend is too special to give away','legends cannot be given away');
   const other=mk('Other'); ok(rpc('town_gift',[other.pid,other.secret,'silas',lf]).error==='that fish is not in your bucket','only your own fish');
   // scenes
   ok(rpc('town_event',[P.pid,P.secret,'gus',2]).error==='you are not close enough friends yet','scenes need enough hearts');
-  sql(`update players set town=jsonb_set(town,'{h,gus,p}','1000') where pid='${P.pid}'`);
+  ok(+sql(`select oc_town_need(1)`)===250&&+sql(`select oc_town_need(2)`)===500&&+sql(`select oc_town_need(8)`)===3300&&+sql(`select oc_town_need(10)`)===4800&&+sql(`select oc_town_need(0)`)===0,'each heart takes longer than the last: 250, 500 ... 3,300 for eight, 4,800 for ten');
+  sql(`update players set town=jsonb_set(town,'{h,gus,p}','1199') where pid='${P.pid}'`);
   r=rpc('town_event',[P.pid,P.secret,'gus',2]); ok(r.gotCoins===500&&r.coins===1500&&r.town.h.gus.e[0]===2,'2 hearts with Gus: his scene pays $500');
   ok(rpc('town_event',[P.pid,P.secret,'gus',2]).error==='you have already seen that','each scene pays once');
+  ok(rpc('town_event',[P.pid,P.secret,'gus',4]).error==='you are not close enough friends yet','1,199 points is not yet 4 hearts');
+  sql(`update players set town=jsonb_set(town,'{h,gus,p}','1200') where pid='${P.pid}'`);
   r=rpc('town_event',[P.pid,P.secret,'gus',4]); ok(r.item==='hat_gus'&&r.items.includes('hat_gus')&&rpc('get_state',[P.pid,P.secret]).items.includes('hat_gus'),'4 hearts: he gives you his bait shop cap');
   ok(rpc('town_event',[P.pid,P.secret,'gus',3]).error==='no such scene','no scene at 3 hearts');
   sql(`update players set town=jsonb_set(town,'{h,gus,p}','99999') where pid='${P.pid}'`); sql(`update players set town=jsonb_set(town,'{h,gus,t}','"2020-01-01"') where pid='${P.pid}'`);
-  rpc('town_talk',[P.pid,P.secret,'gus']); ok(pts('gus')===2500,'friendship tops out at 10 hearts');
+  rpc('town_talk',[P.pid,P.secret,'gus']); ok(pts('gus')===4800,'friendship tops out at 10 hearts');
   ok(+sql(`select count(*) from items where id in ('hat_gus','hat_chef','hat_rex','hat_juno','coat_harlow','coat_lab','coat_pea','pants_work') and prize`)===8,'the eight gift items exist and cannot be bought');
 }
 
@@ -855,6 +860,7 @@ console.log('Harlow: rebuilding the town, the museum and the job board');
   const P=mk('Builder'), coins=()=>+sql(`select coins from players where pid='${P.pid}'`), nfish=()=>+sql(`select count(*) from fish where pid='${P.pid}'`);
   const add=(sp,n,lb)=>sql(`insert into fish (pid,species,lb,inches,bait,spot,period,caught_by) select '${P.pid}','${sp}',${lb||1},10,'worm','basslake','day','${P.pid}' from generate_series(1,${n}) returning id`).split('\n').filter(x=>/^\d+$/.test(x)).map(Number);
   const all=()=>sql(`select coalesce(string_agg(id::text,','),'') from fish where pid='${P.pid}'`).split(',').filter(Boolean).map(Number);
+  const build=id=>{ sql(`update players set town=jsonb_set(town,'{wip,${id}}','"2020-01-01T00:00:00Z"') where pid='${P.pid}'`); return rpc('town_finish',[P.pid,P.secret,id]); };
   add('bluegill',8); add('perch',2); add('rainbow',1);
   let r=rpc('town_give',[P.pid,P.secret,'diner',all(),500]);
   ok(r.used===8&&r.paid===500&&!r.done&&r.town.b.diner.bluegill===6&&r.town.b.diner.perch===2&&r.town.b.diner.$===500,'the diner takes the 6 bluegill and 2 perch it needs, and $500');
@@ -863,11 +869,16 @@ console.log('Harlow: rebuilding the town, the museum and the job board');
   ok(rpc('town_donate',[P.pid,P.secret,all()[0]]).error==='the museum is not open yet','no donating before the museum opens');
   add('perch',2); add('crappie',3); add('largemouth',2);
   r=rpc('town_give',[P.pid,P.secret,'diner',all(),99999]);
-  ok(r.done&&r.paid===1000&&r.town.done[0]==='diner'&&coins()===9500-1000+1000,'finishing it: only the $1,000 still needed is taken, and the $1,000 reward is paid');
-  ok(rpc('town_give',[P.pid,P.secret,'diner',[],10]).error==='that is already finished','a finished project takes nothing more');
+  ok(!r.done&&r.paid===1000&&r.ready&&r.town.wip.diner&&!r.town.done&&coins()===9500-1000,'everything handed over (only the $1,000 still needed is taken): the work starts');
+  ok(Math.abs((new Date(r.ready)-new Date(r.now))/86400000-D.TOWN.projects.diner.days)<0.001,'and takes '+D.TOWN.projects.diner.days+' real day');
+  ok(rpc('town_give',[P.pid,P.secret,'diner',[],10]).error==='that is already being built','nothing more to hand over while it is being built');
+  ok(rpc('town_finish',[P.pid,P.secret,'diner']).error==='the work is not finished yet'&&rpc('town_finish',[P.pid,P.secret,'museum']).error==='nothing is being built there','it cannot be opened early');
+  ok(rpc('town_give',[P.pid,P.secret,'fest',[],10]).error==='something else has to be finished first','and it does not count as finished until it is');
+  r=build('diner'); ok(r.done&&r.town.done[0]==='diner'&&!r.town.wip.diner&&coins()===9500-1000+1000,'when the day is up: it opens, and the $1,000 thank-you is paid');
+  ok(rpc('town_give',[P.pid,P.secret,'diner',[],10]).error==='that is already finished'&&rpc('town_finish',[P.pid,P.secret,'diner']).error==='nothing is being built there','a finished project takes nothing more');
   // museum
   sql(`delete from fish where pid='${P.pid}'`); ['bluegill','pumpkinseed','perch','crappie','largemouth','smallmouth','channel','carp'].forEach(s=>add(s,1));
-  r=rpc('town_give',[P.pid,P.secret,'museum',all(),2500]); ok(r.done&&r.town.done.includes('museum')&&nfish()===0,'the museum opens with one each of eight fish and $2,500');
+  r=rpc('town_give',[P.pid,P.secret,'museum',all(),2500]); ok(!r.done&&r.town.wip.museum&&nfish()===0,'the museum gets one each of eight fish and $2,500'); r=build('museum'); ok(r.done&&r.town.done.includes('museum'),'and opens a day later');
   const c0=coins(), id=add('walleye',1,4)[0], val=+sql(`select oc_fish_value('walleye',4,null)`);
   r=rpc('town_donate',[P.pid,P.secret,id]); ok(r.pay===val*2&&coins()===c0+val*2&&r.town.mus[0]==='walleye','a new fish for the museum pays twice its value');
   ok(rpc('town_donate',[P.pid,P.secret,add('walleye',1)[0]]).error==='the museum already has one of those','one of each');
@@ -884,7 +895,7 @@ console.log('Harlow: rebuilding the town, the museum and the job board');
   const j=r.jobs[1]; ok(rpc('town_job_do',[P.pid,P.secret,1]).error==='you do not have enough of that fish in your bucket','you need the fish');
   sql(`delete from fish where pid='${P.pid}'`); add(j.sp,j.n+1); const c2=coins(), f0=+sql(`select coalesce((town->'h'->'${j.npc}'->>'p')::int,0) from players where pid='${P.pid}'`);
   r=rpc('town_job_do',[P.pid,P.secret,1]); ok(r.pay===j.pay&&coins()===c2+j.pay&&nfish()===1&&r.jobs[1].done&&!r.jobs[0].done,'doing a job: paid, the fish are handed over, the job is ticked off');
-  ok(+sql(`select (town->'h'->'${j.npc}'->>'p')::int from players where pid='${P.pid}'`)===f0+30,'and +30 friendship with whoever asked');
+  ok(+sql(`select (town->'h'->'${j.npc}'->>'p')::int from players where pid='${P.pid}'`)===f0+30&&r.friend===30,'and +30 friendship with whoever asked');
   ok(rpc('town_job_do',[P.pid,P.secret,1]).error==='you already did that one today','once a day each');
   sql(`update players set town=jsonb_set(town,'{j,day}','"2020-01-01"') where pid='${P.pid}'`); ok(rpc('town_jobs',[P.pid,P.secret]).jobs.every(x=>!x.done),'a new day, new jobs to do');
 }
@@ -976,7 +987,7 @@ console.log('Harlow: the woods, cooking, mail and the end of the story');
   const P=mk('Forager'), T=D.TOWN;
   const add=(sp,n,lb)=>sql(`insert into fish (pid,species,lb,inches,bait,spot,period,caught_by) select '${P.pid}','${sp}',${lb||1},10,'worm','basslake','day','${P.pid}' from generate_series(1,${n})`);
   const town=()=>JSON.parse(sql(`select town from players where pid='${P.pid}'`)), setTown=o=>sql(`update players set town='${JSON.stringify(o).replace(/'/g,"''")}'::jsonb where pid='${P.pid}'`);
-  const hearts=(o)=>{ const t=town(); t.h=t.h||{}; Object.keys(o).forEach(k=>{ t.h[k]=Object.assign({t:'2026-01-01'},t.h[k]||{},{p:o[k]*T.heart}); }); setTown(t); };
+  const hearts=(o)=>{ const t=town(); t.h=t.h||{}; Object.keys(o).forEach(k=>{ t.h[k]=Object.assign({t:'2026-01-01'},t.h[k]||{},{p:T.hearts[o[k]-1]}); }); setTown(t); };
   // people who live out of town
   ok(rpc('town_talk',[P.pid,P.secret,'birdie']).error==='you have not found the way there yet','Birdie cannot be met before the trail is clear');
   ok(rpc('town_forage',[P.pid,P.secret,'w1']).error==='you have not found the way there yet','and nothing can be picked in the woods before then');
@@ -1034,7 +1045,8 @@ console.log('Harlow: the woods, cooking, mail and the end of the story');
   hearts({hank:8,silas:8}); sql(`update players set coins=1000000 where pid='${P.pid}'`);
   r=rpc('town_give',[P.pid,P.secret,'boat',[],250000]); ok(r.paid===250000&&!r.done,'then it can be paid for');
   add('walleye',6); add('pike',4); add('muskie',2); add('lakesturgeon',1,30);
-  r=rpc('town_give',[P.pid,P.secret,'boat',sql(`select id from fish where pid='${P.pid}' and species in ('walleye','pike','muskie','lakesturgeon')`).split('\n').map(Number),0]); ok(r.done&&r.town.done.includes('boat'),'and built');
+  r=rpc('town_give',[P.pid,P.secret,'boat',sql(`select id from fish where pid='${P.pid}' and species in ('walleye','pike','muskie','lakesturgeon')`).split('\n').map(Number),0]); ok(!r.done&&r.town.wip.boat&&Math.abs((new Date(r.ready)-new Date(r.now))/86400000-T.projects.boat.days)<0.001,'and Hank starts building: '+T.projects.boat.days+' days');
+  sql(`update players set town=jsonb_set(town,'{wip,boat}','"2020-01-01T00:00:00Z"') where pid='${P.pid}'`); r=rpc('town_finish',[P.pid,P.secret,'boat']); ok(r.done&&r.town.done.includes('boat'),'and she is built');
   // scenes at eight and ten hearts
   ok(rpc('town_event',[P.pid,P.secret,'hank',10]).error==='you are not close enough friends yet','the ten-heart scene needs ten hearts');
   r=rpc('town_event',[P.pid,P.secret,'hank',8]); ok(r.gotCoins===15000&&r.town.h.hank.e.includes(8),'eight hearts: Hank is in');
@@ -1043,8 +1055,12 @@ console.log('Harlow: the woods, cooking, mail and the end of the story');
   ok(rpc('town_cabin_set',[P.pid,P.secret,[{id:'k_chair3',x:3,y:7}]]).town.cabin.items[0].id==='k_chair3','and can be put in the cabin');
   // the end
   ok(rpc('town_bell',[P.pid,P.secret]).error==='there is no bell to ring yet','no bell before the end of the story');
-  ok(rpc('town_finale',[P.pid,P.secret]).error==='not everyone is ready yet','the night on the lake needs everyone');
+  ok(rpc('town_finale',[P.pid,P.secret]).error==='not everyone is ready yet'&&rpc('town_night',[P.pid,P.secret]).error==='not everyone is ready yet','the night on the lake needs everyone');
   const e8={}; T.finale.everyone.forEach(k=>e8[k]=8); hearts(e8); T.finale.everyone.forEach(k=>{ if(k!=='hank') rpc('town_event',[P.pid,P.secret,k,8]); });
+  ok(rpc('town_finale',[P.pid,P.secret]).error==='send word to the dam first','with everyone ready, the lake still has to be stilled');
+  r=rpc('town_night',[P.pid,P.secret]); ok(r.town.night&&Math.abs((new Date(r.ready)-new Date(r.now))/86400000-T.finale.days)<0.001,'send word to Ines: it takes '+T.finale.days+' days');
+  ok(rpc('town_night',[P.pid,P.secret]).error==='word has already been sent'&&rpc('town_finale',[P.pid,P.secret]).error==='the lake is not still yet','and no sooner');
+  sql(`update players set town=jsonb_set(town,'{night}','"2020-01-01T00:00:00Z"') where pid='${P.pid}'`);
   const c1=+sql(`select coins from players where pid='${P.pid}'`);
   r=rpc('town_finale',[P.pid,P.secret]); ok(r.town.fin&&r.items.includes('hat_walt')&&r.town.furn.k_lantern===1&&r.coins===c1+T.finale.reward.coins,'the end: Walt\'s hat, Walt\'s lantern and a thank-you from the town');
   ok(rpc('town_finale',[P.pid,P.secret]).error==='you have already done that','only once');
@@ -1055,6 +1071,12 @@ console.log('Harlow: the woods, cooking, mail and the end of the story');
   add('rainbow',2); hearts({rosa:8}); sql(`update players set town=jsonb_set(town,'{bag}','{"herb":1}') where pid='${P.pid}'`); rpc('town_cook',[P.pid,P.secret,'smoked']);
   ok(+sql(`select oc_town_buff(town,'size') from players where pid='${P.pid}'`)===T.bell.buff.size+3,'a meal and the blessing add up');
   sql(`update players set town=jsonb_set(town,'{bless,d}','"2020-01-01"') where pid='${P.pid}'`); ok(!rpc('town_bell',[P.pid,P.secret]).error,'and again the next day');
+  // the diary: one page a day
+  r=rpc('town_page',[P.pid,P.secret]); ok(r.n===1&&r.town.diary.n===1&&!r.done,'the first page of the diary');
+  ok(rpc('town_page',[P.pid,P.secret]).error==="you have already found today's page",'one page a day');
+  sql(`update players set town=jsonb_set(town,'{diary}','{"n":${T.diary.pages-1},"d":"2020-01-01"}') where pid='${P.pid}'`);
+  const c9=+sql(`select coins from players where pid='${P.pid}'`); r=rpc('town_page',[P.pid,P.secret]); ok(r.n===T.diary.pages&&r.done&&r.town.furn.k_diary===1&&r.coins===c9+T.diary.reward.coins,'the last page: the bound diary for your cabin and $20,000');
+  sql(`update players set town=jsonb_set(town,'{diary,d}','"2020-01-01"') where pid='${P.pid}'`); ok(rpc('town_page',[P.pid,P.secret]).error==='you have found every page','and then there are no more');
   ok(rpc('town_ping',[P.pid,P.secret,'woods',100,100,0,null]).n!==undefined&&rpc('town_ping',[P.pid,P.secret,'dam',100,100,0,null]).n!==undefined,'the woods and the dam are places you can be seen');
 }
 

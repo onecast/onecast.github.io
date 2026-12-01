@@ -12,7 +12,7 @@ function st(){ var g=G(); return (g&&g.s&&g.s.town)||{}; }
 function fr(id){ return (st().h||{})[id]||null; }
 function setTown(t){ var g=G(); if(t&&g&&g.s) g.s.town=t; }
 TW.state=st; TW.friend=fr;
-TW.hearts=function(id){ var f=fr(id); return f?Math.floor((f.p||0)/D.TOWN.heart):0; };
+TW.hearts=function(id){ var f=fr(id); return f?D.townHearts(f.p):0; };
 function heartsHtml(id){ var h=TW.hearts(id), s=''; for(var i=0;i<D.TOWN.maxHearts;i++) s+='<i class="hrt'+(i<h?' on':'')+'"></i>'; return s; }
 function who(id){ var P=TW.NPC[id]; return {name:P.name,look:P.look,html:fr(id)?heartsHtml(id):''}; }
 function me(){ var g=G(); return {name:g.s.name,look:TW.look}; }
@@ -118,7 +118,7 @@ function giftPicker(id){ var g=G(), P=TW.NPC[id], f=fr(id)||{}, known=f.k||{};
 function give(id,x){ var g=G(), P=TW.NPC[id], before=TW.hearts(id);
   N.me('town_gift',{p_npc:id,p_fish:x.id}).then(function(r){ TW.closePanel(); setTown(r.town); g.s.fish=g.s.fish.filter(function(q){ return q.id!==x.id; }); var n=folk[id]; if(n){ n.flash=r.gain>0?'h':null; n.flashT=3; n.mark=n.flash; }
     var after=TW.hearts(id), line=pick(P.gift[r.taste],x.id*1.7+dayNum());
-    toast((r.gain>=0?'+':'')+r.gain+' friendship'+(r.big?' (a big one!)':'')+(after>before?' · '+after+' heart'+(after>1?'s':'')+'!':''),r.gain>=0?'good':undefined);
+    toast((r.gain>=0?'+':'')+r.gain+' friendship'+(r.big?' (a big one!)':'')+(r.capped?' · that is as much as one day can do':'')+(after>before?' · '+after+' heart'+(after>1?'s':'')+'!':''),r.gain>=0?'good':undefined);
     return TW.say(who(id),line).then(function(){ present(); if(nextEvent(id)) toast(first(id)+' has something to tell you. Talk again!','info'); });
   }).catch(function(e){ TW.closePanel(); g.fail(e); }); }
 

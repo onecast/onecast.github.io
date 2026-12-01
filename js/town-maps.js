@@ -18,7 +18,7 @@ TW.BLD={
   shop:{w:7,h:5,wall:['#B88A5A','#9A7046'],roof:['#4A5A3A','#38462C'],trim:'#F4F0E0',door:3,sign:'WORKSHOP',chimney:true},
   lodge:{w:9,h:6,kind:'lodge',wall:['#7A5230','#5C3C20'],roof:['#8A2E2E','#6A2020'],trim:'#C8A878',door:4,sign:'CLUB LODGE',chimney:true,doorCol:'#4A2A12'}
 };
-function bld(id){ var o=Object.assign({},TW.BLD[id]); if(TW.RUINS&&TW.RUINS[id]&&!TW.fixed(id)) o.ruin=true; return o; }
+function bld(id){ var o=Object.assign({},TW.BLD[id]); if(TW.RUINS&&TW.RUINS[id]&&!TW.fixed(id)){ o.ruin=true; if(TW.wip&&TW.wip(id)) o.wip=true; } return o; }
 function say(who,txt){ return function(){ return TW.say(who,txt); }; }
 
 TW.MAPS.harlow=function(m){
@@ -48,11 +48,11 @@ TW.MAPS.harlow=function(m){
     if(y!==16&&y!==18) { m.put(function(v){ return function(){ return v?O.oak(v):O.pine(1); }; }(y%3),1,y+1,{solid:false}); m.put(function(v){ return function(){ return v?O.oak(v+3):O.pine(2); }; }(y%3),62,y+1,{solid:false}); } }
 
   // buildings
-  m.building(5,12,bld('museum'),{to:'museum',tx:6,ty:7,act:TW.RUINS&&TW.RUINS.museum&&!TW.fixed('museum')?{label:'LOOK AT THE MUSEUM',fn:function(){ TW.ruin('museum'); }}:null});
+  m.building(5,12,bld('museum'),{to:'museum',tx:6,ty:7,act:TW.RUINS&&TW.RUINS.museum&&!TW.fixed('museum')?{label:TW.ruinLabel('museum','LOOK AT THE MUSEUM'),fn:function(){ TW.ruin('museum'); }}:null});
   m.building(16,12,bld('bait'),{to:'baitshop',tx:5,ty:7});
   m.building(28,7,bld('hall'),{to:'townhall',tx:5,ty:7});
-  m.building(42,12,bld('diner'),{to:'diner',tx:6,ty:7,act:TW.RUINS&&TW.RUINS.diner&&!TW.fixed('diner')?{label:'LOOK AT THE DINER',fn:function(){ TW.ruin('diner'); }}:null});
-  m.building(53,12,bld('shop'),{to:'workshop',tx:5,ty:7,act:TW.RUINS&&TW.RUINS.shop&&!TW.fixed('shop')?{label:'LOOK AT THE WORKSHOP',fn:function(){ TW.ruin('shop'); }}:null});
+  m.building(42,12,bld('diner'),{to:'diner',tx:6,ty:7,act:TW.RUINS&&TW.RUINS.diner&&!TW.fixed('diner')?{label:TW.ruinLabel('diner','LOOK AT THE DINER'),fn:function(){ TW.ruin('diner'); }}:null});
+  m.building(53,12,bld('shop'),{to:'workshop',tx:5,ty:7,act:TW.RUINS&&TW.RUINS.shop&&!TW.fixed('shop')?{label:TW.ruinLabel('shop','LOOK AT THE WORKSHOP'),fn:function(){ TW.ruin('shop'); }}:null});
   var cd=TW.cabinDoor?TW.cabinDoor():[6,7]; m.building(8,22,bld('cabin'),{to:'cabin',tx:cd[0],ty:cd[1]});
   var lodge=bld('lodge'); m.building(46,20,lodge,{act:{label:function(){ var c=G().s.club; return c?'ENTER '+c.name.toUpperCase():'CLUB LODGE'; },fn:function(){ UI.open('clubOv'); }}});
   m.put(function(){ return T.flag('#FFC94A'); },55,25,{});
@@ -80,10 +80,10 @@ TW.MAPS.harlow=function(m){
   m.put(O.rowboat,44,34,{solid:false,ox:-2,oy:-6});
   m.put(function(){ return O.sign('HARBOR'); },42,28,{}); m.act(42,28,1,1,'READ THE SIGN',say(null,'HARLOW HARBOR. Boats to every water in the world leave from the end of this dock.'));
   m.put(function(){ return O.sign('PIER'); },33,28,{});
-  if(!TW.fixed('road')){ m.put(O.log,37,6,{fw:4,fh:1}); m.act(37,6,4,1,'LOOK AT THE FALLEN TREE',function(){ TW.ruin('road'); }); }
+  if(!TW.fixed('road')){ m.put(O.log,37,6,{fw:4,fh:1}); m.act(37,6,4,1,TW.ruinLabel('road','LOOK AT THE FALLEN TREE'),function(){ TW.ruin('road'); }); }
   else { m.put(O.stump,37,6,{}); m.fill(38,3,2,2,'p'); m.block(38,4,2,1,0); m.door(38,3,'dam',19,33,3); m.door(39,3,'dam',20,33,3); m.put(function(){ return O.sign('DAM'); },40,7,{}); }
   m.put(function(){ return O.sign('WOODS'); },3,16,{});
-  if(!TW.fixed('trail')){ m.block(2,17,1,2); m.put(O.fence,2,17,{}); m.put(O.fence,2,18,{}); m.act(2,17,1,2,'LOOK DOWN THE TRAIL',function(){ TW.ruin('trail'); }); }
+  if(!TW.fixed('trail')){ m.block(2,17,1,2); m.put(O.fence,2,17,{}); m.put(O.fence,2,18,{}); m.act(2,17,1,2,TW.ruinLabel('trail','LOOK DOWN THE TRAIL'),function(){ TW.ruin('trail'); }); }
   else { m.door(2,17,'woods',40,15,1); m.door(2,18,'woods',40,16,1); }
   m.put(function(){ return O.sign('CLOSED'); },60,16,{}); m.block(61,17,1,2); m.put(O.fence,61,17,{}); m.put(O.fence,61,18,{}); m.act(61,17,1,2,'LOOK DOWN THE ROAD',say(null,'ROAD CLOSED. The old cannery is down this way. It shut years ago.'));
   [[3,30],[25,30],[55,29],[12,30],[48,30]].forEach(function(p,k){ m.put(function(){ return O.rock(k); },p[0],p[1],{}); });
@@ -100,7 +100,7 @@ TW.MAPS.harlow=function(m){
   // the pier and the harbor
   m.act(29,39,6,2,function(){ var g=G(); return 'GO FISHING'+(g.s.spot!=='basslake'?' ('+g.spot().name.toUpperCase()+')':''); },function(){ TW.exit(); },{on:true,reach:2});
   m.act(38,36,6,2,'SET SAIL (WORLD MAP)',function(){ UI.open('mapOv'); },{on:true,reach:2});
-  if(!TW.fixed('light')) m.act(43,37,1,1,'LOOK AT THE LIGHTHOUSE',function(){ TW.ruin('light'); },{reach:10});
+  if(!TW.fixed('light')) m.act(43,37,1,1,TW.ruinLabel('light','LOOK AT THE LIGHTHOUSE'),function(){ TW.ruin('light'); },{reach:10});
   if(TW.fixed('boat')){ m.put(O.waltboat,36,33,{solid:false,fw:3,fh:1,ox:8,oy:4}); m.act(39,32,1,3,'WALT\'S BOAT',function(){ TW.waltBoat(); },{reach:10}); }
   if(TW.state&&TW.state().fin){ m.put(O.bell,29,29,{}); m.act(29,29,1,1,function(){ return TW.bellRung&&TW.bellRung()?'LOOK AT THE BELL':'RING THE BELL'; },function(){ TW.ringBell(); }); }
 };

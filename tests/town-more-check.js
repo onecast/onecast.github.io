@@ -41,6 +41,22 @@ const L=require('./town-lib.js'), sql=L.sql, SH=process.env.SHOTS||'/home/claude
   await p.screenshot({path:SH+'letter.png'}); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   console.log('mailbox prompt after:', await prompt());
 
+  // ---- the diary ----
+  console.log('DIARY button gold:', await p.evaluate(()=>document.getElementById('townDiary').classList.contains('gold')), '| page lies at', JSON.stringify(await p.evaluate(()=>TOWN.pagePlace())));
+  await p.evaluate(()=>TOWN.diary()); await p.waitForTimeout(400); console.log('diary says:', await p.evaluate(()=>document.querySelector('#townPanel .derby-box').textContent)); await p.keyboard.press('Escape');
+  await walk(13,29); await p.waitForTimeout(300); console.log('prompt:', await prompt()); await p.screenshot({path:SH+'page-glint.png'}); await p.keyboard.press('e'); await p.waitForTimeout(900);
+  console.log('page 1:', await p.evaluate(()=>document.querySelector('#townPanel .letter-h').textContent), '|', await p.evaluate(()=>document.querySelector('#townPanel .letter p').textContent.slice(0,60)), '|', await toast()); await p.screenshot({path:SH+'diary-page.png'});
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300); console.log('gone for today:', (await prompt())!=='EPICK UP THE PAGE', '| button gold:', await p.evaluate(()=>document.getElementById('townDiary').classList.contains('gold')));
+  // every hiding place can be walked to (and the bottle on the beach)
+  console.log('hiding places that cannot be reached:', JSON.stringify(await p.evaluate(()=>{ const bad=[], by={}; TOWN.DIARY.forEach((pg,i)=>{ (by[pg.at[0]]=by[pg.at[0]]||[]).push([i,pg.at[1],pg.at[2]]); }); by.harlow.push(['bottle',10,29]);
+    Object.keys(by).forEach(id=>{ const m=TOWN._.built()[id]||TOWN.build(id), d=m.doors[0], s=m.indoor?[d.x,d.y-1]:id==='harlow'?[31,30]:id==='woods'?[40,15]:[19,33];
+      by[id].forEach(q=>{ if(TOWN._.solidAt(m,q[1],q[2])||!TOWN.route(m,s[0],s[1],(x,y)=>x===q[1]&&y===q[2])) bad.push(id+' page '+q[0]); }); }); return bad; })));
+  sql(`update players set town=jsonb_set(town,'{diary}','{"n":9,"d":"2020-01-01"}') where pid='${pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(500);
+  console.log('page 10 is in the diner (open):', JSON.stringify(await p.evaluate(()=>TOWN.pagePlace())));
+  sql(`update players set town=jsonb_set(town,'{done}','["museum","shop","light","road","trail","fest"]') where pid='${pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(500);
+  console.log('with the diner shut it washes up instead:', JSON.stringify(await p.evaluate(()=>TOWN.pagePlace()))); await walk(10,30); await p.waitForTimeout(300); console.log('prompt:', await prompt());
+  sql(`update players set town=jsonb_set(jsonb_set(town,'{done}','["diner","museum","shop","light","road","trail","fest"]'),'{diary}','{"n":1,"d":"2099-01-01"}') where pid='${pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(500);
+
   // ---- Whisper Woods ----
   await walk(2,17,'woods'); console.log('walked west into:', JSON.stringify(await at()), '|', await p.evaluate(()=>document.getElementById('townWhere').textContent));
   console.log('woods: can reach', JSON.stringify(await reachAll()));
@@ -90,8 +106,8 @@ const L=require('./town-lib.js'), sql=L.sql, SH=process.env.SHOTS||'/home/claude
   await p.evaluate(()=>[...document.querySelectorAll('#townPanel .tabs button')].find(b=>b.textContent==='TOWN PROJECTS').click()); await p.waitForTimeout(300);
   console.log('projects before Hank\'s story:', await p.evaluate(()=>[...document.querySelectorAll('#townPanel .rows li .nm')].map(e=>e.textContent).join(' | ')));
   await p.keyboard.press('Escape');
-  const H=250, all=['opal','gus','rosa','mae','rex','juno','silas','hank','birdie','ines'];
-  sql(`update players set town=town||jsonb_build_object('h',(select jsonb_object_agg(k, jsonb_build_object('p',${8*H},'t','2026-01-01','e','[2,4,6]'::jsonb)) from unnest(array['${all.join("','")}']) k)) where pid='${pid}'`);
+  const H8=3300, all=['opal','gus','rosa','mae','rex','juno','silas','hank','birdie','ines'];
+  sql(`update players set town=town||jsonb_build_object('h',(select jsonb_object_agg(k, jsonb_build_object('p',${H8},'t','2026-01-01','e','[2,4,6]'::jsonb)) from unnest(array['${all.join("','")}']) k)) where pid='${pid}'`);
   await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(500);
   await p.evaluate(()=>TOWN.ruin('boat')); await p.waitForTimeout(400); console.log('the boat project:', await p.evaluate(()=>document.querySelector('#townPanel .d-title').textContent), '| rows:', await p.evaluate(()=>document.querySelectorAll('#townPanel .proj-list li').length)); await p.screenshot({path:SH+'boat-project.png'}); await p.keyboard.press('Escape');
 
@@ -103,6 +119,12 @@ const L=require('./town-lib.js'), sql=L.sql, SH=process.env.SHOTS||'/home/claude
   await p.keyboard.press('e'); await p.waitForTimeout(400); t=await talkThrough(); console.log('not everyone yet:', t.seen[t.seen.length-1].slice(0,90));
   sql(`update players set town=jsonb_set(town,'{h}',(select jsonb_object_agg(k, v||'{"e":[2,4,6,8]}'::jsonb) from jsonb_each(town->'h') as x(k,v))) where pid='${pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(500);
   await p.keyboard.press('e'); await p.waitForTimeout(400); t=await talkThrough(); console.log('everyone ready:', t.pick.join(' / '));
+  await pickBtn('SEND WORD TO INES'); await p.waitForTimeout(900); t=await talkThrough(); await p.waitForTimeout(900);
+  console.log('word sent:', t.seen.length, 'lines |', await toast(), '| chip:', await p.evaluate(()=>[...document.querySelectorAll('.town-top .chip.buff')].map(c=>c.textContent).join(' ')));
+  await p.keyboard.press('e'); await p.waitForTimeout(400); t=await talkThrough(); console.log('waiting:', t.seen[t.seen.length-1]);
+  sql(`update players set town=jsonb_set(town,'{night}','"2020-01-01T00:00:00Z"') where pid='${pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(600);
+  console.log('a week later the chip says:', await p.evaluate(()=>[...document.querySelectorAll('.town-top .chip.buff')].map(c=>c.textContent).join(' ')));
+  await p.keyboard.press('e'); await p.waitForTimeout(400); t=await talkThrough(); console.log('the lake is still:', t.pick.join(' / '));
   await pickBtn('CAST OFF'); await p.waitForTimeout(1800); await p.screenshot({path:SH+'night.png'});
   t=await talkThrough(80); console.log('the night on the lake:', t.seen.length, 'lines | last:', t.seen[t.seen.length-1]); await p.waitForTimeout(2600);
   console.log('after:', await toast(), '| finished:', await p.evaluate(()=>!!G.s.town.fin), '| hat:', await p.evaluate(()=>G.s.items.includes('hat_walt')), '| lantern:', await p.evaluate(()=>G.s.town.furn.k_lantern));

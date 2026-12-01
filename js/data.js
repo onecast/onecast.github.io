@@ -410,10 +410,12 @@ D.GEAR=[
 
 /* ---------- The weekend derby. Every Saturday and Sunday (US Eastern time) one Home waters fish is featured;
    the biggest one caught that weekend wins. Everyone who enters gets a little something. ---------- */
-/* Harlow, the town. Friendship: every villager has up to 10 hearts (heart = points per heart). Talking once a day and
-   giving a fish once a day earn points; what a fish is worth depends on that villager's taste, and a big one counts 1.5x.
+/* Harlow, the town. Friendship: every villager has up to 10 hearts. hearts = the points you need for 1 heart, 2 hearts...
+   (each heart takes longer than the last). Talking once a day and giving a fish once a day earn points; what a fish is
+   worth depends on that villager's taste, and a big one counts 1.5x. dayCap = the most one friendship can grow in a day,
+   however hard you try (so nobody can rush the story).
    events: the reward for the story scene at that many hearts. The scenes themselves are in js/town-people.js. */
-D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:45,ok:20,dislike:-20,hate:-40},big:1.5,bigAt:0.6,
+D.TOWN={tz:'America/New_York',hearts:[250,500,850,1200,1650,2100,2700,3300,4050,4800],maxHearts:10,dayCap:100,talk:20,gift:{love:80,like:55,ok:30,dislike:-20,hate:-40},big:1.5,bigAt:0.6,
  people:{
   opal:{love:['rainbow','brook','crappie'],like:['brown','perch','pumpkinseed','kokanee','walleye','atlanticsalmon'],dislike:['carp','bowfin'],hate:['bullshark','longnosegar'],events:{2:{coins:500},4:{item:'coat_harlow'},6:{coins:5000},8:{coins:15000},10:{furn:'k_key'}}},
   gus:{love:['channel','flathead','bluecat'],like:['carp','bowfin','drum','walleye','vundu','wels','redtail'],dislike:['rainbow','brook','pumpkinseed'],hate:['pinfish'],events:{2:{coins:500},4:{item:'hat_gus'},6:{coins:5000},8:{coins:15000},10:{furn:'k_book'}}},
@@ -427,17 +429,18 @@ D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:
   hank:{love:['smallmouth','brown','pike'],like:['walleye','perch','channel','laketrout','chinook','coho'],dislike:['pinfish','spot'],hate:['bullshark'],events:{2:{coins:500},4:{item:'pants_work'},6:{coins:5000},8:{coins:15000},10:{furn:'k_chair3'}}}
   },
  /* Rebuilding the town. Each project needs fish from your bucket and coins. needs = projects that must be finished first.
+    days = how long the work takes (real days) once everything has been handed over.
     The story text for each one is in js/town-work.js. */
  projects:{
-  diner:{name:'Reopen the Diner',who:'rosa',coins:1500,fish:{bluegill:6,perch:4,crappie:3,largemouth:2},reward:{coins:1000}},
-  museum:{name:'Reopen the Museum',who:'mae',coins:2500,fish:{bluegill:1,pumpkinseed:1,perch:1,crappie:1,largemouth:1,smallmouth:1,channel:1,carp:1},reward:{coins:1500}},
-  shop:{name:'Rebuild the Workshop',who:'hank',coins:15000,fish:{smallmouth:6,channel:5,walleye:4,brown:3},reward:{coins:3000}},
-  light:{name:'Relight the Lighthouse',who:'silas',needs:['shop'],coins:60000,fish:{striper:5,bluefish:5,flounder:3,reddrum:2},reward:{item:'hat_keeper'}},
-  road:{name:'Clear the Dam Road',who:'hank',needs:['shop'],coins:40000,fish:{pike:5,laketrout:3,muskie:1},reward:{coins:5000}},
-  fest:{name:'Bring Back Harlow Days',who:'opal',needs:['diner','museum'],coins:25000,fish:{crappie:10,walleye:8,rainbow:6},reward:{item:'coat_fest'}},
-  trail:{name:'Clear the Woods Trail',who:'opal',needs:['shop'],coins:20000,fish:{bluegill:8,pumpkinseed:4,brown:3},reward:{coins:2500}},
+  diner:{name:'Reopen the Diner',who:'rosa',days:1,coins:1500,fish:{bluegill:6,perch:4,crappie:3,largemouth:2},reward:{coins:1000}},
+  museum:{name:'Reopen the Museum',who:'mae',days:1,coins:2500,fish:{bluegill:1,pumpkinseed:1,perch:1,crappie:1,largemouth:1,smallmouth:1,channel:1,carp:1},reward:{coins:1500}},
+  shop:{name:'Rebuild the Workshop',who:'hank',days:2,coins:15000,fish:{smallmouth:6,channel:5,walleye:4,brown:3},reward:{coins:3000}},
+  light:{name:'Relight the Lighthouse',who:'silas',days:2,needs:['shop'],coins:60000,fish:{striper:5,bluefish:5,flounder:3,reddrum:2},reward:{item:'hat_keeper'}},
+  road:{name:'Clear the Dam Road',who:'hank',days:2,needs:['shop'],coins:40000,fish:{pike:5,laketrout:3,muskie:1},reward:{coins:5000}},
+  fest:{name:'Bring Back Harlow Days',who:'opal',days:1,needs:['diner','museum'],coins:25000,fish:{crappie:10,walleye:8,rainbow:6},reward:{item:'coat_fest'}},
+  trail:{name:'Clear the Woods Trail',who:'opal',days:1,needs:['shop'],coins:20000,fish:{bluegill:8,pumpkinseed:4,brown:3},reward:{coins:2500}},
   /* hearts = how good a friend you have to be with these people before the project can start */
-  boat:{name:'Build Walt\'s Boat',who:'hank',needs:['shop','light','road'],hearts:{hank:8,silas:8},coins:250000,fish:{walleye:6,pike:4,muskie:2,lakesturgeon:1},reward:{coins:0}}
+  boat:{name:'Build Walt\'s Boat',who:'hank',days:5,needs:['shop','light','road'],hearts:{hank:8,silas:8},coins:250000,fish:{walleye:6,pike:4,muskie:2,lakesturgeon:1},reward:{coins:0}}
  },
  /* The museum: give it one of every fish. perFish = you are paid this many times the fish's value. regions = the prize for
     finishing every fish from that part of the world. all = the prize for the whole collection. */
@@ -460,7 +463,7 @@ D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:
    /* keepsakes: given by friends at ten hearts (and one at the end of the story). Never sold. */
    k_key:{name:'Key to the town',w:1,h:1,wall:true,gift:true},k_book:{name:'The First-Fish Book',w:1,h:1,gift:true},k_pot:{name:'Abuela\'s stew pot',w:1,h:1,gift:true},k_sonar:{name:'Framed sonar print',w:1,h:1,wall:true,gift:true},
    k_ribbons:{name:'Nine red ribbons',w:1,h:1,wall:true,gift:true},k_sub:{name:'SUB-1 (recovered)',w:1,h:1,gift:true},k_wheel:{name:'Ship\'s wheel',w:1,h:1,wall:true,gift:true},k_chair3:{name:'The three-legged chair',w:1,h:1,gift:true},
-   k_honey:{name:'Jar of woods honey',w:1,h:1,gift:true},k_gauge:{name:'Brass depth gauge',w:1,h:1,wall:true,gift:true},k_lantern:{name:'Walt\'s lantern',w:1,h:1,gift:true},
+   k_honey:{name:'Jar of woods honey',w:1,h:1,gift:true},k_gauge:{name:'Brass depth gauge',w:1,h:1,wall:true,gift:true},k_lantern:{name:'Walt\'s lantern',w:1,h:1,gift:true},k_diary:{name:'Walt\'s diary, bound',w:1,h:1,gift:true},
    frame1:{name:'Painting: goldfish',price:250,w:1,h:1,wall:true},frame2:{name:'Painting: old pike',price:250,w:1,h:1,wall:true},frame3:{name:'Painting: sunfish',price:250,w:1,h:1,wall:true},
    window:{name:'Window',price:300,w:1,h:1,wall:true},clock:{name:'Wall clock',price:400,w:1,h:1,wall:true}
   }},
@@ -513,9 +516,14 @@ D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:
  },
  /* The end of the story, and after. everyone = the friends who each have to be at eight hearts (and have told you so).
     bell: once the story is finished you can ring the bell on the beach once a day for a blessing (same kinds of help as a meal). */
- finale:{needs:'boat',everyone:['opal','gus','rosa','mae','rex','juno','silas','hank','birdie','ines'],hearts:8,reward:{item:'hat_walt',furn:'k_lantern',coins:50000}},
- bell:{mins:60,buff:{luck:20,size:2}}
+ /* days = once everyone is ready, how long Ines needs to close the gates and still the lake before the boat can go out.
+    diary: pages of your grandfather's diary turn up around town, one a day. The words and the hiding places are in js/town-diary.js. */
+ finale:{needs:'boat',everyone:['opal','gus','rosa','mae','rex','juno','silas','hank','birdie','ines'],hearts:8,days:7,reward:{item:'hat_walt',furn:'k_lantern',coins:50000}},
+ bell:{mins:60,buff:{luck:20,size:2}},
+ diary:{pages:24,reward:{furn:'k_diary',coins:20000}}
 };
+/* how many hearts a friendship of this many points is worth */
+D.townHearts=function(p){ var hs=D.TOWN.hearts, n=0; while(n<hs.length&&(p||0)>=hs[n]) n++; return n; };
 /* Clubs and the Lodge. max = members per club; create = cost to start one; lodge = coins to build each level (level N: fish sell
    N% higher and bites come N% sooner for every member); prizes = coins each scoring member of the top 3 clubs wins every week;
    minPts = pounds a member must score that week to share the prize; fishCap = the most one fish can score. */
