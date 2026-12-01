@@ -303,7 +303,7 @@ begin
     'friends', fr, 'trades', tr, 'legendsHere', lg, 'blocked', oc_block_list(p.pid),
     'season', jsonb_build_object('key', season, 'endsAt', (date_trunc('month', now() at time zone 'UTC') + interval '1 month') at time zone 'UTC'),
     'newsId', (select max(id) from news),
-    'crew', oc_crew_json(p.pid), 'club', oc_club_mini(p.pid), 'town', p.town, 'townDay', oc_town_day(),
+    'crew', oc_crew_json(p.pid), 'club', oc_club_mini(p.pid), 'town', p.town, 'townDay', oc_town_day(), 'fest', oc_fest_now(),
     'now', now());
   return oc_app_state(st);
 end $$;
@@ -2090,7 +2090,7 @@ declare p public.players; cfg jsonb := oc_town_cfg() -> 'cabin'; it jsonb; n int
 begin
   p := oc_auth(p_pid, p_secret);
   it := cfg -> 'furni' -> p_id;
-  if it is null then perform oc_fail('Hank does not make that'); end if;
+  if it is null or coalesce((it ->> 'fest')::boolean, false) then perform oc_fail('Hank does not make that'); end if;
   if not (coalesce(p.town -> 'done', '[]'::jsonb) ? 'shop') then perform oc_fail('the workshop is not open yet'); end if;
   n := oc_cabin_owned(p.town, p_id);
   if n >= (cfg ->> 'maxEach')::int then perform oc_fail('you have plenty of those'); end if;
@@ -2210,6 +2210,74 @@ begin
       from town_pos t join players q on q.pid = t.pid
       where t.map = p_map and t.pid <> p_pid and t.at > now() - interval '12 seconds' and not q.hidden and not q.banned and not oc_blocked(p_pid, t.pid)
       order by (t.x - p_x) * (t.x - p_x) + (t.y - p_y) * (t.y - p_y) limit 24) z));
+end $$;
+
+-- ---- festivals ----
+-- The clock for the town. Tests can pin it with a config row (k = 'town_now'); nothing else can.
+create or replace function public.oc_town_now() returns timestamp language sql stable as $$
+  select coalesce((select (v #>> '{}')::timestamp from config where k = 'town_now'), now() at time zone coalesce(oc_town_cfg() ->> 'tz', 'America/New_York')) $$;
+-- Which festival is on right now, if any: its season, with the year it started in (so every year is a fresh one).
+create or replace function public.oc_fest_now() returns text language plpgsql stable as $$
+declare cfg jsonb := oc_town_cfg() -> 'fests'; k text; f jsonb; d date := oc_town_now()::date; y int := extract(year from oc_town_now())::int; a date; b date;
+begin
+  if cfg is null then return null; end if;
+  for k in select jsonb_object_keys(cfg) loop
+    f := cfg -> k;
+    a := make_date(y, (f -> 'from' ->> 0)::int, (f -> 'from' ->> 1)::int); b := make_date(y, (f -> 'to' ->> 0)::int, (f -> 'to' ->> 1)::int);
+    if b < a then                                                       -- runs over New Year
+      if d >= a then return k || '-' || y; elsif d <= b then return k || '-' || (y - 1); end if;
+    elsif d between a and b then return k || '-' || y; end if;
+  end loop;
+  return null;
+end $$;
+create or replace function public.oc_fest_state(p public.players) returns jsonb language plpgsql stable as $$
+declare key text := oc_fest_now(); f jsonb;
+begin
+  if key is null then return jsonb_build_object('on', false); end if;
+  f := case when p.town -> 'fest' ->> 'id' = key then p.town -> 'fest' else jsonb_build_object('id', key, 'tix', 0, 'done', '[]'::jsonb, 'bought', '[]'::jsonb) end;
+  return jsonb_build_object('on', true, 'key', key, 'season', split_part(key, '-', 1), 'open', coalesce(p.town -> 'done', '[]'::jsonb) ? 'fest', 'fest', f);
+end $$;
+create or replace function public.town_fest(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players;
+begin
+  p := oc_auth(p_pid, p_secret);
+  return oc_fest_state(p);
+end $$;
+-- Hand over the fish for one festival task and get its tickets.
+create or replace function public.town_fest_task(p_pid uuid, p_secret text, p_i int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; s jsonb; f jsonb; task jsonb; ids bigint[]; t jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  s := oc_fest_state(p);
+  if not (s ->> 'on')::boolean then perform oc_fail('there is no festival on right now'); end if;
+  if not (s ->> 'open')::boolean then perform oc_fail('bring back Harlow Days first'); end if;
+  f := s -> 'fest'; task := oc_town_cfg() -> 'fests' -> (s ->> 'season') -> 'tasks' -> p_i;
+  if task is null then perform oc_fail('no such task'); end if;
+  if f -> 'done' @> to_jsonb(p_i) then perform oc_fail('you already did that one'); end if;
+  select array_agg(id) into ids from (select id from fish where pid = p_pid and species = task ->> 'sp' and not released and legend_id is null and variant is null order by lb limit (task ->> 'n')::int for update) q;
+  if coalesce(array_length(ids, 1), 0) < (task ->> 'n')::int then perform oc_fail('you do not have enough of that fish in your bucket'); end if;
+  delete from fish where id = any(ids);
+  f := f || jsonb_build_object('tix', (f ->> 'tix')::int + (task ->> 'tix')::int, 'done', (f -> 'done') || to_jsonb(p_i));
+  update players set town = jsonb_set(town, '{fest}', f) where pid = p_pid returning town into t;
+  return jsonb_build_object('tix', (task ->> 'tix')::int, 'fest', f, 'town', t);
+end $$;
+-- Spend festival tickets on a prize.
+create or replace function public.town_fest_buy(p_pid uuid, p_secret text, p_i int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; s jsonb; f jsonb; it jsonb; t jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  s := oc_fest_state(p);
+  if not (s ->> 'on')::boolean then perform oc_fail('there is no festival on right now'); end if;
+  if not (s ->> 'open')::boolean then perform oc_fail('bring back Harlow Days first'); end if;
+  f := s -> 'fest'; it := oc_town_cfg() -> 'fests' -> (s ->> 'season') -> 'shop' -> p_i;
+  if it is null then perform oc_fail('no such prize'); end if;
+  if (it ->> 'item') is not null and (f -> 'bought' @> to_jsonb(p_i) or (it ->> 'item') = any(p.items)) then perform oc_fail('you already have that'); end if;
+  if (f ->> 'tix')::int < (it ->> 'tix')::int then perform oc_fail('not enough tickets'); end if;
+  f := f || jsonb_build_object('tix', (f ->> 'tix')::int - (it ->> 'tix')::int, 'bought', (f -> 'bought') || to_jsonb(p_i));
+  update players set town = jsonb_set(town, '{fest}', f) where pid = p_pid returning town into t;
+  if (it ->> 'item') is not null then perform oc_town_grant(p_pid, jsonb_build_object('item', it ->> 'item'));
+  else t := oc_town_set(p_pid, 'furn', it ->> 'furn', to_jsonb(oc_cabin_owned(t, it ->> 'furn') + 1)); end if;
+  return jsonb_build_object('fest', f, 'town', t, 'items', (select to_jsonb(pl.items) from players pl where pl.pid = p_pid));
 end $$;
 
 -- ============ permissions ============

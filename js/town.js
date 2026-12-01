@@ -71,7 +71,7 @@ TW.enter=function(){ var g=G(); if(!g||!g.s||TW.on) return;
   var sv=g.s.prefs&&g.s.prefs.town, ok=false;
   if(sv&&TW.MAPS[sv.m]&&sv.m!=='visit'){ ok=place(sv.m,sv.x,sv.y,sv.d||0); if(ok&&!boxFree(TW.map,TW.pl.x,TW.pl.y)) ok=false; }
   if(!ok){ var sp=TW.SPAWN||{m:'harlow',x:31,y:29,d:3}; place(sp.m,tileC(sp.x),sp.y*TS+TS-4,sp.d); }
-  TW.fade=1; TW.fadeDir=-1; last=0; cancelAnimationFrame(raf); raf=requestAnimationFrame(loop); hud();
+  TW.fade=1; TW.fadeDir=-1; last=0; cancelAnimationFrame(raf); raf=requestAnimationFrame(loop); TW.hud();
   if(TW.onEnter) TW.onEnter(); };
 TW.exit=function(){ if(!TW.on) return; save(); TW.on=false; TW.keys={}; joy=null; cancelAnimationFrame(raf); $('townView').hidden=true; document.body.classList.remove('in-town'); endTalk(true); if(TW.onExit) TW.onExit(); var g=G(); if(g&&g.s) g.renderAll(); };
 function hud(){ var g=G(); if(!g||!g.s) return; $('townCoins').textContent=D.money(g.s.coins); $('townWhere').textContent=hudText();
@@ -132,7 +132,7 @@ function arrive(){ var g=TW.goal; TW.path=null; TW.goal=null; if(!g) return;
   var cxp=(g.x+g.w/2)*TS, cyp=(g.y+g.h/2)*TS, dx=cxp-TW.pl.x, dy=cyp-(TW.pl.y-3); TW.pl.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0);
   if(g.npc) TW.talkTo(g.npc); else if(g.act) g.act.fn(TW,g.act); }
 function reach(){ var m=TW.map, best=null, bd=1e9, px=TW.pl.x, py=TW.pl.y-3, i;
-  for(i=0;i<m.npcs.length;i++){ var n=m.npcs[i]; if(n.hidden) continue; var d=Math.hypot(n.x-px,(n.y-3)-py); if(d<20&&d<bd){ bd=d; best={npc:n,label:'TALK TO '+n.name.split(' ')[0].toUpperCase()}; } }
+  for(i=0;i<m.npcs.length;i++){ var n=m.npcs[i]; if(n.hidden) continue; var d=Math.hypot(n.x-px,(n.y-3)-py); if(d<20&&d<bd){ bd=d; best={npc:n,label:'TALK TO '+(n.first||n.name.split(' ')[0]).toUpperCase()}; } }
   for(i=0;i<m.acts.length;i++){ var a=m.acts[i]; if(a.hidden&&a.hidden()) continue; var x0=a.x*TS, y0=a.y*TS, x1=x0+a.w*TS, y1=y0+a.h*TS, dx=Math.max(x0-px,0,px-x1), dy=Math.max(y0-py,0,py-y1), d2=Math.hypot(dx,dy);
     if(d2<=(a.reach||9)&&d2<bd){ bd=d2; best={act:a,label:typeof a.label==='function'?a.label(TW):a.label}; } }
   return best; }
@@ -140,7 +140,7 @@ function use(){ if(!idle()||cool>0) return; var r=reach(); if(!r) return; TW.pat
   if(r.npc){ var n=r.npc, dx=n.x-TW.pl.x, dy=n.y-TW.pl.y; TW.pl.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0); TW.talkTo(n); } else r.act.fn(TW,r.act); }
 TW.use=use;
 /* walk to a tile (used by scenes and tests). Returns false if there is no way there. */
-TW.walkTo=function(tx,ty){ var p=plTile(), path=route(TW.map,p[0],p[1],function(x,y){ return x===tx&&y===ty; }); if(path){ TW.path=path; TW.goal=null; } return !!path; };
+TW.walkTo=function(tx,ty){ var m=TW.map, p=plTile(), path=route(m,p[0],p[1],function(x,y){ return x===tx&&y===ty; },function(x,y){ return m.npcs.some(function(n){ return !n.hidden&&Math.floor(n.x/TS)===x&&Math.floor((n.y-2)/TS)===y; }); }); if(path){ TW.path=path; TW.goal=null; } return !!path; };
 TW.talkTo=function(n){ n.dir=Math.abs(TW.pl.x-n.x)>Math.abs(TW.pl.y-n.y)?(TW.pl.x<n.x?1:2):(TW.pl.y<n.y?3:0); n.stopT=1.5; if(TW.onTalk) TW.onTalk(n); else TW.say(n,n.hello||'...'); };
 
 /* ---------- every frame ---------- */
@@ -196,6 +196,7 @@ function draw(){ var m=TW.map, s=TW.scale*TW.dpr, i; cx.setTransform(1,0,0,1,0,0
       if(op.emote&&op.emoteT>0){ cx.font=Math.round(14*TW.dpr*Math.max(1,TW.scale/2))+'px sans-serif'; cx.fillText(op.emote,sx,sy-12*TW.dpr*Math.max(1,TW.scale/2)); cx.font=Math.round(6*TW.dpr*Math.max(1,TW.scale/2))+'px "Press Start 2P",monospace'; } } }
   if(TW.myEmote&&TW.myEmoteT>0){ cx.setTransform(1,0,0,1,0,0); cx.textAlign='center'; cx.font=Math.round(14*TW.dpr*Math.max(1,TW.scale/2))+'px sans-serif'; cx.fillText(TW.myEmote,(TW.pl.x-camx)*s,(TW.pl.y-20-camy)*s); }
   if(joy&&joy.drag){ cx.setTransform(TW.dpr,0,0,TW.dpr,0,0); var b2=cv.getBoundingClientRect(), jx=joy.sx-b2.left, jy=joy.sy-b2.top, ddx=joy.x-joy.sx, ddy=joy.y-joy.sy, dl=Math.hypot(ddx,ddy), mx=Math.min(dl,34); cx.fillStyle='rgba(234,245,255,.16)'; cx.beginPath(); cx.arc(jx,jy,40,0,7); cx.fill(); cx.fillStyle='rgba(255,201,74,.75)'; cx.beginPath(); cx.arc(jx+(dl?ddx/dl*mx:0),jy+(dl?ddy/dl*mx:0),16,0,7); cx.fill(); }
+  if(TW.drawScreen){ cx.setTransform(TW.dpr,0,0,TW.dpr,0,0); TW.drawScreen(cx,cv.width/TW.dpr,cv.height/TW.dpr,m); }
   if(TW.fade>0){ cx.setTransform(1,0,0,1,0,0); cx.fillStyle='rgba(3,7,18,'+Math.min(1,TW.fade).toFixed(3)+')'; cx.fillRect(0,0,cv.width,cv.height); }
 }
 function shadow(x,y){ cx.fillStyle='rgba(0,0,0,.22)'; cx.fillRect(Math.round(x-4),Math.round(y-1),8,2); cx.fillRect(Math.round(x-3),Math.round(y+1),6,1); }
@@ -209,7 +210,7 @@ function loop(ms){ if(!TW.on) return; raf=requestAnimationFrame(loop); var dt=la
   if(TW.mark) TW.mark.t-=dt; if(TW.myEmoteT>0) TW.myEmoteT-=dt; if(TW.others) TW.others.forEach(function(o){ if(o.emoteT>0) o.emoteT-=dt; });
   move(dt); if(TW.tick) TW.tick(dt); talkTick(dt); camera(); draw();
   var r=idle()&&cool<=0?reach():null, lab=r?r.label:null; if(lab!==prompt){ prompt=lab; var b=$('townAct'); b.hidden=!lab; if(lab) b.innerHTML=(matchMedia('(hover:hover)').matches?'<span class="key">E</span>':'')+lab; }
-  hudT-=dt; if(hudT<=0){ hudT=1; hud(); } }
+  hudT-=dt; if(hudT<=0){ hudT=1; TW.hud(); } }
 /* for tests and for other files */
 TW._={tileC:tileC,plTile:plTile,place:place,boxFree:boxFree,solidAt:solidAt,reach:reach,tap:tap,next:next,built:function(){ return built; },talk:function(){ return talk; },toWorld:toWorld,save:save};
 })(typeof window!=='undefined'?window:this);

@@ -20,7 +20,7 @@ TW.cabinDoor=function(){ var s=SIZE[lvl()]; return [Math.floor(s[0]/2)-1,s[1]-2]
 /* the picture for each kind of furniture */
 var SPR={rug_blue:function(){ return IN.rug('blue',4,2); },rug_red:function(){ return IN.rug('red',4,2); },rug_green:function(){ return IN.rug('green',2,2); },table:IN.table,chair:IN.chair,couch:IN.couch,armchair:IN.armchair,plant:IN.plant,lamp:IN.lamp,
   bookcase:IN.bookcase,tank:IN.tank,desk:IN.desk,display:function(){ return IN.display(1); },stove:IN.stove,crate:O.crate,barrel:O.barrel,tree:IN.tree,
-  frame1:function(){ return IN.frame(1); },frame2:function(){ return IN.frame(2); },frame3:function(){ return IN.frame(3); },window:IN.window,clock:IN.clock};
+  lantern:IN.lantern,vase:IN.vase,pumpkin:IN.pumpkin,bunting:IN.bunting,frame1:function(){ return IN.frame(1); },frame2:function(){ return IN.frame(2); },frame3:function(){ return IN.frame(3); },window:IN.window,clock:IN.clock};
 function sprOf(it,mounts){ if(it.id==='mount'){ var mt=(mounts||[])[it.m]||{sp:'bluegill',lb:1}; return function(){ return IN.mount(mt.sp,mt.lb,mt.v); }; } return SPR[it.id]; }
 TW.furnSprite=function(id){ return SPR[id](); };
 
@@ -35,7 +35,7 @@ function buildCabin(m,data,mine){
     m.act(6,3,2,1,'WARM YOUR HANDS',function(){ TW.say(null,'The fire crackles. The cabin smells like woodsmoke and old tackle boxes.'); });
     m.act(9,3,2,1,'READ YOUR FISH JOURNAL',function(){ UI.open('journalOv'); }); m.act(11,3,2,1,'LOOK AT YOUR FISH TANK',function(){ UI.profile(G().s.pid); }); }
   (data.items||START).forEach(function(it){ var d=it.id==='mount'?{w:1,h:1,wall:true}:cfg().furni[it.id], spr=sprOf(it,data.mounts); if(!d||!spr) return;
-    if(d.wall){ var ob=m.put(spr,it.x,2,{solid:false,oy:it.id==='window'?-8:-9,zo:-40}); ob.item=it; if(it.id==='mount'){ var mt=(data.mounts||[])[it.m]; if(mt) m.act(it.x,2,1,1,'LOOK AT THE TROPHY',function(){ var sp=D.SP_BY_ID[mt.sp]; TW.say(null,(mt.v?mt.v.charAt(0).toUpperCase()+mt.v.slice(1)+' ':'')+(sp?sp.name:'A fish')+', '+(+mt.lb).toFixed(mt.lb<10?2:1)+' lb.'+(mine?' You remember that one.':'')); },{reach:20}); } }
+    if(d.wall){ var ob=m.put(spr,it.x,2,{solid:false,oy:it.id==='window'?-8:it.id==='bunting'?-14:-9,zo:-40}); ob.item=it; if(it.id==='mount'){ var mt=(data.mounts||[])[it.m]; if(mt) m.act(it.x,2,1,1,'LOOK AT THE TROPHY',function(){ var sp=D.SP_BY_ID[mt.sp]; TW.say(null,(mt.v?mt.v.charAt(0).toUpperCase()+mt.v.slice(1)+' ':'')+(sp?sp.name:'A fish')+', '+(+mt.lb).toFixed(mt.lb<10?2:1)+' lb.'+(mine?' You remember that one.':'')); },{reach:20}); } }
     else { var o2=m.put(spr,it.x,it.y,{fw:d.w,fh:d.h,flat:!!d.flat,solid:!d.flat,oy:d.flat?0:0}); o2.item=it;
       if(mine&&it.id==='stove') m.act(it.x,it.y,d.w,d.h,'COOK',function(){ TW.cook?TW.cook('home'):TW.say(null,'A good stove. You should learn to cook something on it.'); });
       if(mine&&it.id==='tank') m.act(it.x,it.y,d.w,d.h,'LOOK AT THE FISH TANK',function(){ UI.profile(G().s.pid); });
@@ -91,7 +91,7 @@ function shop(body){ var g=G(), L=lvl(), up=cfg().up[L-1]; body.innerHTML='';
   var ub=el('div','derby-box','<b style="color:var(--gold)">A BIGGER CABIN</b><div class="sub" style="font:18px/1.2 var(--term);color:var(--muted)">'+(up?'Hank can knock out a wall. Size '+L+' of 3: more floor and more wall for trophies.':'Your cabin is as big as it gets.')+'</div>');
   if(up){ var b0=btn('pbtn gold','BUILD IT · '+D.money(up),function(){ UI.confirm({title:'MAKE YOUR CABIN BIGGER?',note:'It costs '+D.money(up)+'.',yes:'BUILD IT',no:'NOT NOW',danger:false}).then(function(v){ if(!v) return; N.me('town_cabin_up').then(function(r){ apply(r); delete TW._.built().harlow; delete TW._.built().cabin; g.toast('Your cabin is bigger! Go have a look.',3200,'good'); shop(body); }).catch(g.fail); }); }); b0.disabled=g.s.coins<up; b0.style.marginTop='8px'; ub.appendChild(b0); }
   body.appendChild(ub);
-  var ul=el('ul','rows'); Object.keys(cfg().furni).forEach(function(id){ var f=cfg().furni[id], li=el('li','row'), pic=el('div','ic'), src=SPR[id](), cv=document.createElement('canvas'); cv.width=src.width; cv.height=src.height; cv.className='px'; cv.style.width=Math.min(64,src.width*2)+'px'; cv.getContext('2d').drawImage(src,0,0); pic.appendChild(cv); li.appendChild(pic);
+  var ul=el('ul','rows'); Object.keys(cfg().furni).filter(function(id){ return !cfg().furni[id].fest; }).forEach(function(id){ var f=cfg().furni[id], li=el('li','row'), pic=el('div','ic'), src=SPR[id](), cv=document.createElement('canvas'); cv.width=src.width; cv.height=src.height; cv.className='px'; cv.style.width=Math.min(64,src.width*2)+'px'; cv.getContext('2d').drawImage(src,0,0); pic.appendChild(cv); li.appendChild(pic);
     li.appendChild(el('div',null,'<div class="nm">'+esc(f.name)+'</div><div class="sub">'+(f.wall?'Hangs on the wall':f.flat?'Lies on the floor':f.w+' x '+f.h+' on the floor')+' · you own '+owned(id)+'</div>'));
     var b=btn('pbtn gold',D.money(f.price),function(){ b.disabled=true; N.me('town_buy',{p_id:id}).then(function(r){ apply(r); g.toast('Bought: '+f.name+'. It\'s waiting in your cabin.',2600,'good'); shop(body); }).catch(function(e){ b.disabled=false; g.fail(e); }); }); b.disabled=g.s.coins<f.price||owned(id)>=cfg().maxEach; li.appendChild(b); ul.appendChild(li); });
   body.appendChild(ul); }

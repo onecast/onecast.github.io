@@ -18,6 +18,8 @@ function who(id){ var P=TW.NPC[id]; return {name:P.name,look:P.look,html:fr(id)?
 function me(){ var g=G(); return {name:g.s.name,look:TW.look}; }
 TW.keeper=function(id){ return TW.NPC[id]?who(id):null; };
 function day(){ return G().s.townDay; }
+function first(id){ var n=TW.NPC[id].name.split(' '); return n.length>2?n[1]:n[0]; }
+TW.firstName=first;
 function pick(list,seed){ return list[Math.floor(A.hash(seed)*list.length)%list.length]; }
 function dayNum(){ var d=day()||'2026-01-01'; return +d.replace(/-/g,''); }
 
@@ -30,7 +32,7 @@ function toast(msg,kind){ G().toast(msg,3000,kind||'good'); }
 /* ---------- where everybody is ---------- */
 var folk={}, checkT=0;
 TW.folk=folk;
-function slot(id,hour){ var n=TW.NPC[id], s=typeof n.sched==='function'?n.sched():n.sched, cur=s[s.length-1]; for(var i=0;i<s.length;i++){ if(hour>=s[i][0]) cur=s[i]; else break; } return cur; }
+function slot(id,hour){ if(TW.festSpot){ var fs=TW.festSpot(id,hour); if(fs) return fs; } var n=TW.NPC[id], s=typeof n.sched==='function'?n.sched():n.sched, cur=s[s.length-1]; for(var i=0;i<s.length;i++){ if(hour>=s[i][0]) cur=s[i]; else break; } return cur; }
 TW.slot=slot;
 function feet(tx,ty){ return [tx*TS+TS/2,ty*TS+12]; }
 function tileOf(n){ return [Math.floor(n.x/TS),Math.floor((n.y-2)/TS)]; }
@@ -41,7 +43,7 @@ function gate(mapId,other){ var m=TW._.built()[mapId]||TW.build(mapId); if(!m) r
   for(var i=0;i<m.doors.length;i++) if(m.doors[i].to===other) return [m.doors[i].x,m.doors[i].y+1];
   return [38,7]; }                                            // "home": up the north road
 function ensure(id){ if(folk[id]) return folk[id]; var P=TW.NPC[id], s=slot(id,hourNow()), f=s[1]==='off'?[0,0]:feet(s[2],s[3]);
-  return (folk[id]={id:id,name:P.name,look:P.look,m:s[1],x:f[0],y:f[1],dir:s[4]||0,home:s[4]||0,anim:0,moving:false,path:null,then:null,key:s.join(','),glance:3+Math.random()*5}); }
+  return (folk[id]={id:id,name:P.name,first:first(id),look:P.look,m:s[1],x:f[0],y:f[1],dir:s[4]||0,home:s[4]||0,anim:0,moving:false,path:null,then:null,key:s.join(','),glance:3+Math.random()*5}); }
 function present(){ var m=TW.map; if(!m) return; m.npcs=TW.PEOPLE.map(ensure).filter(function(n){ return n.m===m.id; }).concat(m.extra||[]); m.npcs.forEach(function(n){ n.hidden=false; n.mark=markFor(n.id); }); }
 function markFor(id){ if(!TW.NPC[id]) return null; var f=fr(id); if(!f||!f.t) return '!'; return nextEvent(id)?'!':null; }
 function walk(n,to,then){ var m=TW.map, t=tileOf(n), path=TW.route(m,t[0],t[1],function(x,y){ return x===to[0]&&y===to[1]; }); if(!path){ then&&then(); return; } n.path=path; n.then=then||null; }
@@ -81,7 +83,7 @@ TW.scene=function(lines){ var i=0; function step(){ if(i>=lines.length) return P
     return TW.say(sp==='you'?me():sp?who(sp):null,run).then(step); } return step(); };
 function playEvent(id,h){ var P=TW.NPC[id], ev=P.events[h];
   return TW.scene(ev.lines).then(function(){ return N.me('town_event',{p_npc:id,p_hearts:h}); }).then(function(r){ var g=G(); setTown(r.town); g.s.coins=r.coins; if(r.items) g.s.items=r.items; TW.hud(); present();
-    var it=r.item&&D.ITEM_BY_ID[r.item]; toast(it?P.name.split(' ').slice(-2,-1)[0]+' gave you: '+it.name+'! It is in your wardrobe.':r.gotCoins?'You got '+D.money(r.gotCoins)+'.':'A new memory with '+P.name+'.'); if(root.NATIVE) root.NATIVE.buzz('big'); }).catch(function(e){ G().fail(e); }); }
+    var it=r.item&&D.ITEM_BY_ID[r.item]; toast(it?first(id)+' gave you: '+it.name+'! It is in your wardrobe.':r.gotCoins?'You got '+D.money(r.gotCoins)+'.':'A new memory with '+P.name+'.'); if(root.NATIVE) root.NATIVE.buzz('big'); }).catch(function(e){ G().fail(e); }); }
 TW.onTalk=function(n){ if(n.say) return TW.say({name:n.name,look:n.look},n.say); var id=n.id, P=TW.NPC[id], f=fr(id), g=G();
   if(!f||!f.t) return TW.say({name:P.name,look:P.look},P.intro).then(function(){ return N.me('town_talk',{p_npc:id}); }).then(function(r){ setTown(r.town); present(); toast('You met '+P.name+'.'); }).catch(g.fail);
   var ev=nextEvent(id); if(ev) return playEvent(id,ev);
@@ -89,7 +91,7 @@ TW.onTalk=function(n){ if(n.say) return TW.say({name:n.name,look:n.look},n.say);
   if(keeps) picks.push({t:KEEP[id].label,gold:true,fn:function(){ TW.endTalk(true); KEEP[id].fn(); }});
   picks.push({t:gifted?'GIFT GIVEN TODAY':'GIVE A GIFT',gold:!keeps&&!gifted,fn:function(){ if(gifted){ TW.endTalk(true); TW.say(who(id),'You\'ve already given me something today. Tomorrow!'); return; } TW.endTalk(true); giftPicker(id); }});
   picks.push({t:'BYE',fn:function(){}});
-  if(first) N.me('town_talk',{p_npc:id}).then(function(r){ setTown(r.town); if(r.gain) toast('+'+r.gain+' friendship with '+P.name.split(' ')[P.name.split(' ').length-2]||P.name); present(); }).catch(function(){});
+  if(first) N.me('town_talk',{p_npc:id}).then(function(r){ setTown(r.town); if(r.gain) toast('+'+r.gain+' friendship with '+first(id)); present(); }).catch(function(){});
   return TW.say(who(id),[{t:dailyLine(id),pick:picks}]); };
 /* shop counters: the keeper has to be behind the counter */
 var KEEP={gus:{map:'baitshop',label:'SHOP',fn:function(){ TW.say(who('gus'),[{t:'What\'ll it be?',pick:[
@@ -99,12 +101,12 @@ TW.KEEP=KEEP;
 TW.shop=function(kind){ var id={bait:'gus',diner:'rosa',workshop:'hank',museum:'mae'}[kind], n=folk[id];
   if(n&&n.m===TW.map.id) return TW.talkTo(n);
   var s=typeof TW.NPC[id].sched==='function'?TW.NPC[id].sched():TW.NPC[id].sched, open=s.filter(function(x){ return x[1]===TW.map.id; })[0];
-  return TW.say(null,'Nobody is behind the counter.'+(open?' '+TW.NPC[id].name.split(' ')[0]+' is here from '+clock(open[0])+'.':'')); };
+  return TW.say(null,'Nobody is behind the counter.'+(open?' '+first(id)+' is here from '+clock(open[0])+'.':'')); };
 function clock(h){ return (h%12||12)+(h<12?' AM':' PM'); }
 var TASTE={love:['LOVES IT','#FF8A8D'],like:['LIKES IT','#5CF08A'],ok:['FINE','#93B2D2'],dislike:['NOT A FAN','#C9A850'],hate:['HATES IT','#E5484D']};
-function giftPicker(id){ var g=G(), P=TW.NPC[id], f=fr(id)||{}, known=f.k||{}, first=P.name.split(' ').length>2?P.name.split(' ')[1]:P.name.split(' ')[0];
+function giftPicker(id){ var g=G(), P=TW.NPC[id], f=fr(id)||{}, known=f.k||{};
   var fish=g.s.fish.filter(function(x){ return !x.legend&&!x.released; });
-  TW.panel('GIVE '+first.toUpperCase()+' A FISH',function(body){
+  TW.panel('A GIFT FOR '+first(id).toUpperCase(),function(body){
     body.appendChild(el('p','note','One gift a day. Everyone has fish they love and fish they can\'t stand, and a big one counts for more. You\'ll remember what they thought.'));
     if(!fish.length){ body.appendChild(el('div','empty','Your bucket is empty. Catch something first!')); return; }
     var order={love:0,like:1,undefined:2,ok:3,dislike:4,hate:5}; fish.sort(function(a,b){ return (order[known[a.sp]]-order[known[b.sp]])||(b.lb-a.lb); });
@@ -117,7 +119,7 @@ function give(id,x){ var g=G(), P=TW.NPC[id], before=TW.hearts(id);
   N.me('town_gift',{p_npc:id,p_fish:x.id}).then(function(r){ TW.closePanel(); setTown(r.town); g.s.fish=g.s.fish.filter(function(q){ return q.id!==x.id; }); var n=folk[id]; if(n){ n.flash=r.gain>0?'h':null; n.flashT=3; n.mark=n.flash; }
     var after=TW.hearts(id), line=pick(P.gift[r.taste],x.id*1.7+dayNum());
     toast((r.gain>=0?'+':'')+r.gain+' friendship'+(r.big?' (a big one!)':'')+(after>before?' · '+after+' heart'+(after>1?'s':'')+'!':''),r.gain>=0?'good':undefined);
-    return TW.say(who(id),line).then(function(){ present(); if(nextEvent(id)) toast(P.name.split(' ')[0]==='Mayor'||P.name.split(' ')[0]==='Dr.'||P.name.split(' ')[0]==='Captain'?P.name.split(' ')[1]+' has something to tell you. Talk again!':P.name.split(' ')[0]+' has something to tell you. Talk again!','info'); });
+    return TW.say(who(id),line).then(function(){ present(); if(nextEvent(id)) toast(first(id)+' has something to tell you. Talk again!','info'); });
   }).catch(function(e){ TW.closePanel(); g.fail(e); }); }
 
 /* ---------- the townsfolk list ---------- */

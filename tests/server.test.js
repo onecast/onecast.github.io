@@ -942,5 +942,33 @@ console.log('Harlow: seeing other players in town');
   ok(rpc('town_ping',[A.pid,A.secret,'moon',1,1,0,null]).error==='bad place','only real places');
 }
 
+console.log('Harlow: festivals');
+{
+  const mk=(n)=>{ const P={pid:uuid(),secret:'f'.repeat(10)+uuid().replace(/-/g,'').slice(0,20)}; rpc('login',[P.pid,P.secret,n]); return P; };
+  const P=mk('Festive'), at=d=>sql(`insert into config (k,v) values ('town_now', '"${d}"') on conflict (k) do update set v=excluded.v`);
+  const add=(sp,n)=>sql(`insert into fish (pid,species,lb,inches,bait,spot,period,caught_by) select '${P.pid}','${sp}',1,10,'worm','basslake','day','${P.pid}' from generate_series(1,${n})`);
+  at('2026-11-05 12:00:00'); ok(rpc('town_fest',[P.pid,P.secret]).on===false&&rpc('get_state',[P.pid,P.secret]).fest===null,'no festival in early November');
+  at('2026-12-20 12:00:00'); let r=rpc('town_fest',[P.pid,P.secret]); ok(r.on&&r.key==='winter-2026'&&r.season==='winter'&&r.open===false&&r.fest.tix===0,'Winter Lights is on from December 18');
+  at('2027-01-01 23:00:00'); ok(rpc('town_fest',[P.pid,P.secret]).key==='winter-2026','and still the same festival on New Year\'s Day');
+  at('2027-01-03 01:00:00'); ok(rpc('town_fest',[P.pid,P.secret]).on===false,'over on January 3');
+  at('2027-07-04 12:00:00'); ok(rpc('town_fest',[P.pid,P.secret]).key==='summer-2027','Harlow Days in July');
+  at('2026-12-20 12:00:00'); add('perch',6);
+  ok(rpc('town_fest_task',[P.pid,P.secret,0]).error==='bring back Harlow Days first','festivals need the Harlow Days project');
+  sql(`update players set town='{"done":["fest","shop"]}' where pid='${P.pid}'`);
+  r=rpc('town_fest_task',[P.pid,P.secret,0]); ok(r.tix===3&&r.fest.tix===3&&r.fest.done[0]===0&&+sql(`select count(*) from fish where pid='${P.pid}'`)===1,'5 perch for 3 tickets');
+  ok(rpc('town_fest_task',[P.pid,P.secret,0]).error==='you already did that one','each task once');
+  ok(rpc('town_fest_task',[P.pid,P.secret,3]).error==='you do not have enough of that fish in your bucket','you need the fish');
+  ok(rpc('town_fest_buy',[P.pid,P.secret,0]).error==='not enough tickets','prizes cost tickets');
+  add('crappie',5); add('rainbow',3); rpc('town_fest_task',[P.pid,P.secret,1]); r=rpc('town_fest_task',[P.pid,P.secret,2]); ok(r.fest.tix===9,'9 tickets after three tasks');
+  r=rpc('town_fest_buy',[P.pid,P.secret,0]); ok(r.fest.tix===3&&r.items.includes('hat_earmuffs'),'6 tickets: the snowy trapper hat');
+  ok(rpc('town_fest_buy',[P.pid,P.secret,0]).error==='you already have that','one of each outfit');
+  sql(`update players set town=jsonb_set(town,'{fest,tix}','10') where pid='${P.pid}'`);
+  r=rpc('town_fest_buy',[P.pid,P.secret,2]); ok(r.town.furn.tree===1&&r.fest.tix===5,'5 tickets: a winter tree for the cabin'); r=rpc('town_fest_buy',[P.pid,P.secret,2]); ok(r.town.furn.tree===2,'furniture can be bought again');
+  ok(rpc('town_buy',[P.pid,P.secret,'tree']).error==='Hank does not make that','festival furniture is not sold for coins');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,[{id:'tree',x:3,y:7}]]).town.cabin.items[0].id==='tree','and it goes in the cabin like anything else');
+  at('2027-04-12 12:00:00'); r=rpc('town_fest',[P.pid,P.secret]); ok(r.key==='spring-2027'&&r.fest.tix===0&&r.fest.done.length===0,'a new festival starts fresh');
+  sql(`delete from config where k='town_now'`); ok(/^\d{4}/.test(sql(`select oc_town_now()::text`)),'the real clock is back');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);

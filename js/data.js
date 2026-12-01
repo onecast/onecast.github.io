@@ -449,10 +449,24 @@ D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:
    table:{name:'Wooden table',price:400,w:2,h:1},chair:{name:'Chair',price:150,w:1,h:1},couch:{name:'Couch',price:900,w:2,h:1},armchair:{name:'Armchair',price:500,w:1,h:1},
    plant:{name:'Potted plant',price:200,w:1,h:1},lamp:{name:'Floor lamp',price:350,w:1,h:1},bookcase:{name:'Bookcase',price:800,w:2,h:1},tank:{name:'Fish tank',price:2500,w:2,h:1},
    desk:{name:'Writing desk',price:700,w:2,h:1},display:{name:'Glass display case',price:1500,w:2,h:1},stove:{name:'Kitchen stove',price:3000,w:2,h:1},
-   crate:{name:'Tackle crate',price:100,w:1,h:1},barrel:{name:'Barrel',price:100,w:1,h:1},tree:{name:'Winter tree',price:500,w:1,h:1},
+   crate:{name:'Tackle crate',price:100,w:1,h:1},barrel:{name:'Barrel',price:100,w:1,h:1},
+   /* festival prizes: bought with festival tickets, not coins */
+   tree:{name:'Winter tree',w:1,h:1,fest:true},lantern:{name:'Paper lantern',w:1,h:1,fest:true},vase:{name:'Vase of spring flowers',w:1,h:1,fest:true},pumpkin:{name:'Harvest pumpkin',w:1,h:1,fest:true},bunting:{name:'Festival bunting',w:1,h:1,wall:true,fest:true},
    frame1:{name:'Painting: goldfish',price:250,w:1,h:1,wall:true},frame2:{name:'Painting: old pike',price:250,w:1,h:1,wall:true},frame3:{name:'Painting: sunfish',price:250,w:1,h:1,wall:true},
    window:{name:'Window',price:300,w:1,h:1,wall:true},clock:{name:'Wall clock',price:400,w:1,h:1,wall:true}
-  }}
+  }},
+ /* Festivals: one each season, once Harlow Days is brought back. from/to are [month, day] in Harlow time (a festival may run
+    over New Year). tasks: bring these fish during the festival for tickets. shop: prizes you buy with tickets. */
+ fests:{
+  winter:{name:'Winter Lights',from:[12,18],to:[1,2],tasks:[{sp:'perch',n:5,tix:3},{sp:'crappie',n:5,tix:3},{sp:'rainbow',n:3,tix:3},{sp:'walleye',n:3,tix:4},{sp:'pike',n:2,tix:5},{sp:'laketrout',n:1,tix:6}],
+    shop:[{item:'hat_earmuffs',tix:6},{item:'coat_winter',tix:8},{furn:'tree',tix:5},{furn:'lantern',tix:5}]},
+  spring:{name:'The Spring Run',from:[4,10],to:[4,20],tasks:[{sp:'rainbow',n:4,tix:3},{sp:'brook',n:3,tix:3},{sp:'crappie',n:5,tix:3},{sp:'walleye',n:3,tix:4},{sp:'smallmouth',n:3,tix:5},{sp:'steelhead',n:1,tix:6}],
+    shop:[{item:'hat_blossom',tix:6},{item:'coat_slicker',tix:8},{furn:'vase',tix:5},{furn:'lantern',tix:5}]},
+  summer:{name:'Harlow Days',from:[7,1],to:[7,11],tasks:[{sp:'bluegill',n:8,tix:3},{sp:'largemouth',n:4,tix:3},{sp:'channel',n:4,tix:3},{sp:'carp',n:2,tix:4},{sp:'striper',n:2,tix:5},{sp:'flathead',n:1,tix:6}],
+    shop:[{item:'hat_harlow',tix:6},{item:'coat_parade',tix:8},{furn:'bunting',tix:5},{furn:'lantern',tix:5}]},
+  fall:{name:'Harvest Fish Fry',from:[10,10],to:[10,20],tasks:[{sp:'perch',n:6,tix:3},{sp:'brown',n:3,tix:3},{sp:'smallmouth',n:4,tix:3},{sp:'coho',n:1,tix:4},{sp:'chinook',n:1,tix:5},{sp:'muskie',n:1,tix:6}],
+    shop:[{item:'hat_harvest',tix:6},{item:'coat_flannel',tix:8},{furn:'pumpkin',tix:5},{furn:'lantern',tix:5}]}
+ }
 };
 /* Clubs and the Lodge. max = members per club; create = cost to start one; lodge = coins to build each level (level N: fish sell
    N% higher and bites come N% sooner for every member); prizes = coins each scoring member of the top 3 clubs wins every week;
@@ -513,6 +527,15 @@ D.ITEMS=[
  {id:'hat_keeper',slot:'hat',name:'Lighthouse keeper\'s cap',price:0,prize:true,hat:'captain',c:{R:'#1E2C4A',W:'#F4F4F4',C:'#8A2E2E',r:'#141E34',Y:'#FFC94A'}},
  {id:'hat_curator',slot:'hat',name:'Curator\'s top hat',price:0,prize:true,hat:'trapper',c:{R:'#1B1B24',W:'#F4F4F4',C:'#FFC94A'}},
  {id:'coat_fest',slot:'coat',name:'Harlow Days jacket',price:0,prize:true,c:{O:'#C8302A',o:'#F4F0E0',G:'#FFC94A'}},
+ /* festival prizes */
+ {id:'hat_earmuffs',slot:'hat',name:'Snowy trapper',price:0,prize:true,hat:'trapper',c:{R:'#9FD3F2',W:'#F4F4F4',C:'#F4F4F4'}},
+ {id:'coat_winter',slot:'coat',name:'Winter Lights sweater',price:0,prize:true,c:{O:'#B8302A',o:'#2E7D3A',G:'#F4F4F4'}},
+ {id:'hat_blossom',slot:'hat',name:'Blossom straw hat',price:0,prize:true,hat:'straw',c:{R:'#F6B4D0',W:'#F4F4F4',C:'#E08AB0',r:'#E08AB0'}},
+ {id:'coat_slicker',slot:'coat',name:'Spring slicker',price:0,prize:true,c:{O:'#F0C030',o:'#C89A1A',G:'#2B2F3A'}},
+ {id:'hat_harlow',slot:'hat',name:'Harlow Days cap',price:0,prize:true,hat:'cap',c:{R:'#C8302A',W:'#F4F4F4',C:'#F0E6D2',r:'#F4F0E0'}},
+ {id:'coat_parade',slot:'coat',name:'Parade shirt',price:0,prize:true,c:{O:{chk:['#C8302A','#F4F0E0']},o:'#8E1E1A',G:'#2B2F3A'}},
+ {id:'hat_harvest',slot:'hat',name:'Harvest bucket hat',price:0,prize:true,hat:'bucket',c:{R:'#D8772A',W:'#F4F4F4',C:'#8A4A2A',r:'#8A4A2A'}},
+ {id:'coat_flannel',slot:'coat',name:'Fish fry flannel',price:0,prize:true,c:{O:{chk:['#8A2E2E','#2A1A1A']},o:'#5C1E1E',G:'#2B2F3A'}},
  {id:'coat_orange',slot:'coat',name:'Orange parka',price:0,c:{O:'#E8732A',o:'#B5521A',G:'#2B2F3A'}},
  {id:'coat_dev',slot:'coat',name:'Dev jacket',price:0,prize:true,dev:true,c:{O:'#0E1322',o:'#3CF0FF',G:'#FFC94A'}},
  {id:'coat_vampire',slot:'coat',name:'Vampire cape',price:550,event:'halloween',c:{O:'#151018',o:'#8A1020',G:'#C8202A'}},

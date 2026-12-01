@@ -64,6 +64,8 @@ TW.MAPS.harlow=function(m){
   m.put(O.bench,28,15,{}); m.put(O.bench,35,15,{}); m.put(O.bench,29,21,{}); m.put(O.bench,34,21,{});
   m.put(O.board,34,13,{fw:2,fh:1}); m.act(34,13,2,1,'READ THE NOTICE BOARD',function(){ TW.board(); });
   if(TW.RUINS&&TW.RUINS.diner&&!TW.fixed('diner')){ m.put(O.cart,34,20,{fw:2,fh:1,ox:0}); m.act(34,20,2,1,'LOOK AT THE FOOD CART',function(){ var n=TW.folk&&TW.folk.rosa; if(n&&n.m==='harlow') TW.talkTo(n); else TW.say(null,'Rosa\'s food cart. It smells incredible even when it\'s closed.'); }); }
+  if(TW.festOn&&TW.festOn()){ m.put(O.flags,27,13,{fw:10,fh:1,solid:false,oy:-22,zo:400}); m.put(O.flags,27,22,{fw:10,fh:1,solid:false,oy:-22,zo:400}); m.put(O.stall,28,19,{fw:2,fh:1}); m.act(28,19,2,1,'LOOK AT THE FESTIVAL BOOTH',function(){ TW.festival(); });
+    if(T.season==='winter'||T.season==='fall'){ m.put(O.bonfire,33,19,{glow:{r:44,y:8}}); m.act(33,19,1,1,'WARM UP BY THE FIRE',function(){ TW.say(null,'The whole town is out tonight. Somebody hands you a cup of something hot.'); }); } }
   m.put(function(){ return O.flowerbed(0); },28,13,{oy:-2}); m.put(function(){ return O.flowerbed(1); },29,13,{oy:-2});
 
   // your cabin
