@@ -1952,6 +1952,131 @@ begin
   return jsonb_build_object('coins', p.coins + v_coins, 'gotCoins', v_coins, 'item', v_item, 'items', (select to_jsonb(pl.items) from players pl where pl.pid = p_pid), 'town', t);
 end $$;
 
+-- ---- rebuilding the town ----
+-- players.town: "b": {project: {species: given, "$": coins given}}, "done": [projects finished]
+create or replace function public.oc_town_grant(p_pid uuid, p_reward jsonb) returns void language plpgsql as $$
+declare v_item text := p_reward ->> 'item';
+begin
+  if v_item is not null and not exists (select 1 from items i where i.id = v_item) then v_item := null; end if;
+  update players pl set coins = pl.coins + coalesce((p_reward ->> 'coins')::bigint, 0),
+    items = case when v_item is not null and not (v_item = any(pl.items)) then array_append(pl.items, v_item) else pl.items end where pl.pid = p_pid;
+end $$;
+
+-- Put fish and coins into a project. Fish that the project does not need (or has enough of) are left in your bucket.
+create or replace function public.town_give(p_pid uuid, p_secret text, p_project text, p_fish bigint[], p_coins bigint default 0) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg(); pr jsonb; b jsonb; f public.fish; want int; have int; used int := 0; amt bigint; need_coins bigint; done boolean := true; sp text; t jsonb; dep text;
+begin
+  p := oc_auth(p_pid, p_secret);
+  pr := cfg -> 'projects' -> p_project;
+  if pr is null then perform oc_fail('no such project'); end if;
+  if coalesce(p.town -> 'done', '[]'::jsonb) ? p_project then perform oc_fail('that is already finished'); end if;
+  for dep in select jsonb_array_elements_text(coalesce(pr -> 'needs', '[]'::jsonb)) loop
+    if not (coalesce(p.town -> 'done', '[]'::jsonb) ? dep) then perform oc_fail('something else has to be finished first'); end if;
+  end loop;
+  b := coalesce(p.town -> 'b' -> p_project, '{}'::jsonb);
+  for f in select * from fish where id = any(coalesce(p_fish, '{}'::bigint[])) and pid = p_pid and not released and legend_id is null and variant is null order by lb for update loop
+    want := coalesce((pr -> 'fish' ->> f.species)::int, 0); have := coalesce((b ->> f.species)::int, 0);
+    if have < want then b := b || jsonb_build_object(f.species, have + 1); delete from fish where id = f.id; used := used + 1; end if;
+  end loop;
+  need_coins := coalesce((pr ->> 'coins')::bigint, 0) - coalesce((b ->> '$')::bigint, 0);
+  amt := greatest(0, least(coalesce(p_coins, 0), need_coins, p.coins));
+  if amt > 0 then update players set coins = coins - amt where pid = p_pid; b := b || jsonb_build_object('$', coalesce((b ->> '$')::bigint, 0) + amt); end if;
+  if coalesce((b ->> '$')::bigint, 0) < coalesce((pr ->> 'coins')::bigint, 0) then done := false; end if;
+  for sp in select jsonb_object_keys(pr -> 'fish') loop if coalesce((b ->> sp)::int, 0) < (pr -> 'fish' ->> sp)::int then done := false; end if; end loop;
+  t := oc_town_set(p_pid, 'b', p_project, b);
+  if done then
+    update players set town = jsonb_set(town, '{done}', coalesce(town -> 'done', '[]'::jsonb) || to_jsonb(p_project)) where pid = p_pid returning town into t;
+    perform oc_town_grant(p_pid, coalesce(pr -> 'reward', '{}'::jsonb));
+  end if;
+  return jsonb_build_object('used', used, 'paid', amt, 'done', done, 'reward', case when done then pr -> 'reward' else null end, 'town', t,
+    'coins', (select coins from players where pid = p_pid), 'items', (select to_jsonb(pl.items) from players pl where pl.pid = p_pid));
+end $$;
+
+-- ---- the museum ----
+-- players.town.mus: [species given]. Which species count for a region: every fish that lives at a spot there (not event fish, not protected ones).
+create or replace function public.oc_museum_left(p_town jsonb, p_region text) returns int language sql stable as $$
+  select count(distinct s.id)::int from species s join spot_species ss on ss.species = s.id join spots sp on sp.id = ss.spot
+  where (p_region is null or sp.region = p_region) and s.event is null and not coalesce(s.protected, false) and not (coalesce(p_town -> 'mus', '[]'::jsonb) ? s.id) $$;
+create or replace function public.town_donate(p_pid uuid, p_secret text, p_fish bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg(); f public.fish; t jsonb; pay bigint; bonus bigint := 0; got jsonb := '[]'::jsonb; rg text; v_all boolean := false; prize bigint;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if not (coalesce(p.town -> 'done', '[]'::jsonb) ? 'museum') then perform oc_fail('the museum is not open yet'); end if;
+  select * into f from fish where id = p_fish and pid = p_pid and not released for update;
+  if f.id is null then perform oc_fail('that fish is not in your bucket'); end if;
+  if f.legend_id is not null then perform oc_fail('a legend belongs in the lake, not in a case'); end if;
+  if coalesce(p.town -> 'mus', '[]'::jsonb) ? f.species then perform oc_fail('the museum already has one of those'); end if;
+  if exists (select 1 from species s where s.id = f.species and (s.event is not null or coalesce(s.protected, false))) then perform oc_fail('the museum cannot take that one'); end if;
+  pay := oc_fish_value(f.species, f.lb, f.variant) * (cfg -> 'museum' ->> 'perFish')::int;
+  delete from fish where id = f.id;
+  update players set town = jsonb_set(town, '{mus}', coalesce(town -> 'mus', '[]'::jsonb) || to_jsonb(f.species)) where pid = p_pid returning town into t;
+  -- any part of the world just finished?
+  for rg in select distinct sp.region from spot_species ss join spots sp on sp.id = ss.spot where ss.species = f.species loop
+    if oc_museum_left(t, rg) = 0 and not (coalesce(t -> 'musDone', '[]'::jsonb) ? rg) then
+      prize := coalesce((cfg -> 'museum' -> 'regions' ->> rg)::bigint, 0); bonus := bonus + prize; got := got || jsonb_build_object('region', rg, 'coins', prize);
+      update players set town = jsonb_set(town, '{musDone}', coalesce(town -> 'musDone', '[]'::jsonb) || to_jsonb(rg)) where pid = p_pid returning town into t;
+    end if;
+  end loop;
+  if oc_museum_left(t, null) = 0 and not (coalesce(t -> 'musDone', '[]'::jsonb) ? 'all') then
+    v_all := true; bonus := bonus + (cfg -> 'museum' ->> 'all')::bigint;
+    update players set town = jsonb_set(town, '{musDone}', coalesce(town -> 'musDone', '[]'::jsonb) || '"all"'::jsonb) where pid = p_pid returning town into t;
+    perform oc_town_grant(p_pid, jsonb_build_object('item', cfg -> 'museum' ->> 'allItem'));
+  end if;
+  update players set coins = coins + pay + bonus where pid = p_pid;
+  return jsonb_build_object('sp', f.species, 'pay', pay, 'regions', got, 'all', v_all, 'town', t, 'coins', p.coins + pay + bonus, 'items', (select to_jsonb(pl.items) from players pl where pl.pid = p_pid));
+end $$;
+
+-- ---- the job board ----
+-- Three small jobs a day, different for every player: someone in town wants a few of a fish you can catch.
+create or replace function public.oc_town_jobs(p public.players) returns jsonb language plpgsql stable as $$
+declare cfg jsonb := oc_town_cfg(); today text := oc_town_day(); ppl text[]; i int; h bigint; npc text; sp record; n int; pay bigint; out jsonb := '[]'::jsonb; cand text[]; used text[] := '{}';
+begin
+  select array_agg(k order by k) into ppl from jsonb_object_keys(cfg -> 'people') k;
+  for i in 0 .. (cfg -> 'jobs' ->> 'n')::int - 1 loop
+    h := abs(hashtext(p.pid::text || today || i::text));
+    npc := ppl[1 + (h % array_length(ppl, 1))];
+    -- fish this person likes that swim somewhere the player can go; otherwise anything from there
+    select array_agg(distinct s.id order by s.id) into cand from species s join spot_species ss on ss.species = s.id join spots st on st.id = ss.spot
+      where st.region = any(p.regions) and s.event is null and not coalesce(s.protected, false) and not (s.id = any(used))
+        and ((cfg -> 'people' -> npc -> 'love') ? s.id or (cfg -> 'people' -> npc -> 'like') ? s.id);
+    if cand is null then
+      select array_agg(distinct s.id order by s.id) into cand from species s join spot_species ss on ss.species = s.id join spots st on st.id = ss.spot
+        where st.region = any(p.regions) and s.event is null and not coalesce(s.protected, false) and not (s.id = any(used));
+    end if;
+    select * into sp from species where id = cand[1 + ((h / 7) % array_length(cand, 1))];
+    used := used || sp.id;
+    n := case when sp.max_lb <= 3 then 3 when sp.max_lb <= 15 then 2 else 1 end;
+    pay := greatest((cfg -> 'jobs' ->> 'min')::bigint, round(oc_fish_value(sp.id, sp.min_lb + (sp.max_lb - sp.min_lb) * 0.3, null) * n * (cfg -> 'jobs' ->> 'mult')::numeric)::bigint);
+    out := out || jsonb_build_object('i', i, 'npc', npc, 'sp', sp.id, 'n', n, 'pay', pay,
+      'done', (p.town -> 'j' ->> 'day') = today and coalesce(p.town -> 'j' -> 'done', '[]'::jsonb) @> to_jsonb(i));
+  end loop;
+  return out;
+end $$;
+create or replace function public.town_jobs(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players;
+begin
+  p := oc_auth(p_pid, p_secret);
+  return jsonb_build_object('day', oc_town_day(), 'jobs', oc_town_jobs(p));
+end $$;
+create or replace function public.town_job_do(p_pid uuid, p_secret text, p_i int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg(); today text := oc_town_day(); job jsonb; ids bigint[]; j jsonb; h jsonb; t jsonb; top int;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select x into job from jsonb_array_elements(oc_town_jobs(p)) x where (x ->> 'i')::int = p_i;
+  if job is null then perform oc_fail('no such job'); end if;
+  if (job ->> 'done')::boolean then perform oc_fail('you already did that one today'); end if;
+  select array_agg(id) into ids from (select id from fish where pid = p_pid and species = job ->> 'sp' and not released and legend_id is null and variant is null order by lb limit (job ->> 'n')::int for update) q;
+  if coalesce(array_length(ids, 1), 0) < (job ->> 'n')::int then perform oc_fail('you do not have enough of that fish in your bucket'); end if;
+  delete from fish where id = any(ids);
+  j := case when (p.town -> 'j' ->> 'day') = today then p.town -> 'j' else jsonb_build_object('day', today, 'done', '[]'::jsonb) end;
+  j := jsonb_set(j, '{done}', (j -> 'done') || to_jsonb(p_i));
+  h := coalesce(p.town -> 'h' -> (job ->> 'npc'), '{}'::jsonb); top := (cfg ->> 'heart')::int * (cfg ->> 'maxHearts')::int;
+  h := h || jsonb_build_object('p', least(top, coalesce((h ->> 'p')::int, 0) + (cfg -> 'jobs' ->> 'friend')::int));
+  update players set coins = coins + (job ->> 'pay')::bigint, town = jsonb_set(jsonb_set(town, '{j}', j), '{h}', coalesce(town -> 'h', '{}'::jsonb) || jsonb_build_object(job ->> 'npc', h)) where pid = p_pid returning town into t;
+  p.town := t;
+  return jsonb_build_object('pay', (job ->> 'pay')::bigint, 'coins', p.coins + (job ->> 'pay')::bigint, 'friend', (cfg -> 'jobs' ->> 'friend')::int, 'npc', job ->> 'npc', 'town', t, 'jobs', oc_town_jobs(p));
+end $$;
+
 -- ============ permissions ============
 do $$ declare r record; begin
   for r in select p.proname, pg_get_function_identity_arguments(p.oid) args from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'oc\_%' or p.proname in ('login','get_state','set_prefs','set_outfit','set_name','claim_founder','cast_line','reel_line','lure_strike','lure_lose','sell_fish','buy','travel','release_legend','friend_request','friend_respond','trade_open','get_trade','trade_set','trade_ready','trade_confirm','trade_cancel','get_trade_history','react','report_player','block_player','claim_index','get_guide','suggest_lake','get_board','get_news','get_legends','get_profile','get_season','get_world','set_boat','crew_invite','crew_respond','crew_leave','get_crew','set_password','login_password','delete_account','admin_overview','admin_find','admin_player','admin_report','admin_suggestion','admin_news')) loop

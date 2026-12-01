@@ -418,12 +418,28 @@ D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:
   opal:{love:['rainbow','brook','crappie'],like:['brown','perch','pumpkinseed','kokanee','walleye','atlanticsalmon'],dislike:['carp','bowfin'],hate:['bullshark','longnosegar'],events:{2:{coins:500},4:{item:'coat_harlow'},6:{coins:5000}}},
   gus:{love:['channel','flathead','bluecat'],like:['carp','bowfin','drum','walleye','vundu','wels','redtail'],dislike:['rainbow','brook','pumpkinseed'],hate:['pinfish'],events:{2:{coins:500},4:{item:'hat_gus'},6:{coins:5000}}},
   rosa:{love:['walleye','perch','flounder'],like:['crappie','bluegill','striper','rainbow','snapper','halibut','pompano','reddrum','cod'],dislike:['carp','gar','longnosegar','spottedgar'],hate:['bowfin','bullshark'],events:{2:{coins:500},4:{item:'hat_chef'},6:{coins:5000}}},
-  mae:{love:['bowfin','longnosegar','lakesturgeon','whitesturgeon','arapaima','sixgill'],like:['spottedgar','gar','floridagar','muskie','pike','eel','burbot','icefish','notothen','greenlandshark'],dislike:['carp','northernsnakehead'],hate:[],events:{2:{coins:500},4:{item:'coat_lab'},6:{coins:5000}}},
-  rex:{love:['largemouth','muskie','marlin','tarpon'],like:['smallmouth','spotted','striper','pike','peacock','gt','bluefin'],dislike:['perch','pumpkinseed','chub'],hate:['bluegill'],events:{2:{coins:500},4:{item:'hat_rex'},6:{coins:5000}}},
+  mae:{love:['bowfin','longnosegar','lakesturgeon','whitesturgeon','arapaima','sixgill'],like:['spottedgar','gar','floridagar','muskie','pike','eel','burbot','icefish','notothen'],dislike:['carp','northernsnakehead'],hate:[],events:{2:{coins:500},4:{item:'coat_lab'},6:{coins:5000}}},
+  rex:{love:['largemouth','muskie','marlin','peacock'],like:['smallmouth','spotted','striper','pike','gt','bluefin'],dislike:['perch','pumpkinseed','chub'],hate:['bluegill'],events:{2:{coins:500},4:{item:'hat_rex'},6:{coins:5000}}},
   juno:{love:['spottedgar','eel','sculpin','piranha','icefish'],like:['bowfin','longnosegar','bullshark','carp','chub','pinfish','payara','goliathtiger','tigerfish'],dislike:['rainbow','brown'],hate:['walleye'],events:{2:{coins:500},4:{item:'hat_juno'},6:{coins:5000}}},
-  silas:{love:['striper','bluefish','tarpon','halibut'],like:['flounder','reddrum','spanish','pompano','sheepshead','cod','snapper','mahi','wahoo','yellowfin'],dislike:['bluegill','pumpkinseed','crappie'],hate:['carp'],events:{2:{coins:500},4:{item:'coat_pea'},6:{coins:5000}}},
+  silas:{love:['striper','bluefish','halibut','reddrum'],like:['flounder','spanish','pompano','sheepshead','cod','snapper','mahi','wahoo','yellowfin'],dislike:['bluegill','pumpkinseed','crappie'],hate:['carp'],events:{2:{coins:500},4:{item:'coat_pea'},6:{coins:5000}}},
   hank:{love:['smallmouth','brown','pike'],like:['walleye','perch','channel','laketrout','chinook','coho'],dislike:['pinfish','spot'],hate:['bullshark'],events:{2:{coins:500},4:{item:'pants_work'},6:{coins:5000}}}
- }};
+  },
+ /* Rebuilding the town. Each project needs fish from your bucket and coins. needs = projects that must be finished first.
+    The story text for each one is in js/town-work.js. */
+ projects:{
+  diner:{name:'Reopen the Diner',who:'rosa',coins:1500,fish:{bluegill:6,perch:4,crappie:3,largemouth:2},reward:{coins:1000}},
+  museum:{name:'Reopen the Museum',who:'mae',coins:2500,fish:{bluegill:1,pumpkinseed:1,perch:1,crappie:1,largemouth:1,smallmouth:1,channel:1,carp:1},reward:{coins:1500}},
+  shop:{name:'Rebuild the Workshop',who:'hank',coins:15000,fish:{smallmouth:6,channel:5,walleye:4,brown:3},reward:{coins:3000}},
+  light:{name:'Relight the Lighthouse',who:'silas',needs:['shop'],coins:60000,fish:{striper:5,bluefish:5,flounder:3,reddrum:2},reward:{item:'hat_keeper'}},
+  road:{name:'Clear the Dam Road',who:'hank',needs:['shop'],coins:40000,fish:{pike:5,laketrout:3,muskie:1},reward:{coins:5000}},
+  fest:{name:'Bring Back Harlow Days',who:'opal',needs:['diner','museum'],coins:25000,fish:{crappie:10,walleye:8,rainbow:6},reward:{item:'coat_fest'}}
+ },
+ /* The museum: give it one of every fish. perFish = you are paid this many times the fish's value. regions = the prize for
+    finishing every fish from that part of the world. all = the prize for the whole collection. */
+ museum:{perFish:2,regions:{home:5000,northwoods:8000,greatlakes:10000,mississippi:10000,everglades:15000,keys:20000,pnw:25000,pacific:40000,amazon:40000,africa:40000,eurasia:40000,australia:40000,arctic:60000,southern:80000},all:500000,allItem:'hat_curator'},
+ /* The job board: n jobs a day. Pay = what the fish are worth times mult (at least min), plus friend points with whoever asked. */
+ jobs:{n:3,friend:30,mult:2.5,min:150}
+};
 /* Clubs and the Lodge. max = members per club; create = cost to start one; lodge = coins to build each level (level N: fish sell
    N% higher and bites come N% sooner for every member); prizes = coins each scoring member of the top 3 clubs wins every week;
    minPts = pounds a member must score that week to share the prize; fishCap = the most one fish can score. */
@@ -480,6 +496,9 @@ D.ITEMS=[
  {id:'coat_lab',slot:'coat',name:'Lab coat',price:0,prize:true,c:{O:'#F4F4F4',o:'#C8D0D8',G:'#2B2F3A'}},
  {id:'coat_pea',slot:'coat',name:'Captain\'s peacoat',price:0,prize:true,c:{O:'#1E2C4A',o:'#141E34',G:'#FFC94A'}},
  {id:'pants_work',slot:'pants',name:'Work overalls',price:0,prize:true,c:{P:'#3A5A8A',p:'#2A4266'}},
+ {id:'hat_keeper',slot:'hat',name:'Lighthouse keeper\'s cap',price:0,prize:true,hat:'captain',c:{R:'#1E2C4A',W:'#F4F4F4',C:'#8A2E2E',r:'#141E34',Y:'#FFC94A'}},
+ {id:'hat_curator',slot:'hat',name:'Curator\'s top hat',price:0,prize:true,hat:'trapper',c:{R:'#1B1B24',W:'#F4F4F4',C:'#FFC94A'}},
+ {id:'coat_fest',slot:'coat',name:'Harlow Days jacket',price:0,prize:true,c:{O:'#C8302A',o:'#F4F0E0',G:'#FFC94A'}},
  {id:'coat_orange',slot:'coat',name:'Orange parka',price:0,c:{O:'#E8732A',o:'#B5521A',G:'#2B2F3A'}},
  {id:'coat_dev',slot:'coat',name:'Dev jacket',price:0,prize:true,dev:true,c:{O:'#0E1322',o:'#3CF0FF',G:'#FFC94A'}},
  {id:'coat_vampire',slot:'coat',name:'Vampire cape',price:550,event:'halloween',c:{O:'#151018',o:'#8A1020',G:'#C8202A'}},

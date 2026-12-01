@@ -63,6 +63,7 @@ TW.MAPS.harlow=function(m){
   [[6,19],[14,19],[22,19],[41,19],[50,19],[58,19],[33,27]].forEach(function(p){ m.put(O.lamp,p[0],p[1],{glow:{r:30,y:5}}); });
   m.put(O.bench,28,15,{}); m.put(O.bench,35,15,{}); m.put(O.bench,29,21,{}); m.put(O.bench,34,21,{});
   m.put(O.board,34,13,{fw:2,fh:1}); m.act(34,13,2,1,'READ THE NOTICE BOARD',function(){ TW.board(); });
+  if(TW.RUINS&&TW.RUINS.diner&&!TW.fixed('diner')){ m.put(O.cart,34,20,{fw:2,fh:1,ox:0}); m.act(34,20,2,1,'LOOK AT THE FOOD CART',function(){ var n=TW.folk&&TW.folk.rosa; if(n&&n.m==='harlow') TW.talkTo(n); else TW.say(null,'Rosa\'s food cart. It smells incredible even when it\'s closed.'); }); }
   m.put(function(){ return O.flowerbed(0); },28,13,{oy:-2}); m.put(function(){ return O.flowerbed(1); },29,13,{oy:-2});
 
   // your cabin
@@ -77,12 +78,13 @@ TW.MAPS.harlow=function(m){
   m.put(O.rowboat,44,34,{solid:false,ox:-2,oy:-6});
   m.put(function(){ return O.sign('HARBOR'); },42,28,{}); m.act(42,28,1,1,'READ THE SIGN',say(null,'HARLOW HARBOR. Boats to every water in the world leave from the end of this dock.'));
   m.put(function(){ return O.sign('PIER'); },33,28,{});
-  m.put(O.log,37,6,{fw:4,fh:1}); m.act(37,6,4,1,'LOOK AT THE FALLEN TREE',say(null,['A huge old oak fell across the road to the dam.','You would need the workshop\'s big saw to clear it.']));
+  if(!TW.fixed('road')){ m.put(O.log,37,6,{fw:4,fh:1}); m.act(37,6,4,1,'LOOK AT THE FALLEN TREE',function(){ TW.ruin('road'); }); }
+  else { m.put(O.stump,37,6,{}); m.block(38,4,2,1,0); m.block(38,3,2,1,0); m.act(38,4,2,1,'WALK UP THE DAM ROAD',function(){ TW.damRoad?TW.damRoad():TW.say(null,'The road is clear. It winds up into the hills toward the old dam.'); },{on:true,reach:2}); }
   m.put(function(){ return O.sign('WOODS'); },3,16,{}); m.block(2,17,1,2); m.put(O.fence,2,17,{}); m.put(O.fence,2,18,{}); m.act(2,17,1,2,'LOOK DOWN THE TRAIL',say(null,'The trail into Whisper Woods is overgrown. Nobody has walked it in years.'));
   m.put(function(){ return O.sign('CLOSED'); },60,16,{}); m.block(61,17,1,2); m.put(O.fence,61,17,{}); m.put(O.fence,61,18,{}); m.act(61,17,1,2,'LOOK DOWN THE ROAD',say(null,'ROAD CLOSED. The old cannery is down this way. It shut years ago.'));
   [[3,30],[25,30],[55,29],[12,30],[48,30]].forEach(function(p,k){ m.put(function(){ return O.rock(k); },p[0],p[1],{}); });
   // the lighthouse on its rock
-  m.fill(56,36,4,2,'s'); m.t[35][57]='s'; m.t[35][58]='s'; m.put(T.lighthouse,57,36,{fw:2,fh:1,glow:{r:60,y:13}});
+  m.fill(56,36,4,2,'s'); m.t[35][57]='s'; m.t[35][58]='s'; m.put(T.lighthouse,57,36,{fw:2,fh:1,glow:TW.fixed('light')?{r:70,y:13}:null});
 
   // trees and bushes scattered where there is room
   var spots=[[4,6],[9,7],[14,6],[19,8],[24,9],[11,10],[21,11],[25,5],[43,6],[47,9],[51,6],[55,8],[59,6],[60,11],[51,10],[41,9],[3,10],[3,13],
@@ -94,6 +96,7 @@ TW.MAPS.harlow=function(m){
   // the pier and the harbor
   m.act(29,39,6,2,function(){ var g=G(); return 'GO FISHING'+(g.s.spot!=='basslake'?' ('+g.spot().name.toUpperCase()+')':''); },function(){ TW.exit(); },{on:true,reach:2});
   m.act(38,36,6,2,'SET SAIL (WORLD MAP)',function(){ UI.open('mapOv'); },{on:true,reach:2});
+  if(!TW.fixed('light')) m.act(43,37,1,1,'LOOK AT THE LIGHTHOUSE',function(){ TW.ruin('light'); },{reach:10});
 };
 
 /* ---- insides ---- */
@@ -143,7 +146,7 @@ TW.MAPS.museum=function(m){
   room(m,'Harlow Museum',["==============","=############=","=############=","=mmmmmmmmmmmm=","=mmmmmmmmmmmm=","=mmmrrrrrrmmm=","=mmmrrrrrrmmm=","=mmmmmmmmmmmm=","======k======="],{wall:['#C8CCD8','#B8BCCC','#5A6E8A'],rug:['#2E3E5A','#42546E','#E8C870']});
   m.door(6,8,'harlow',9,17,0);
   for(var i=0;i<4;i++){ (function(i){ m.put(function(){ return IN.display(TW.shown?TW.shown(i):0); },1+i*3,3,{fw:2,fh:1}); m.act(1+i*3,3,2,1,'LOOK AT THE DISPLAY',function(){ TW.display(i); }); })(i); }
-  m.put(IN.desk,10,6,{fw:2,fh:1}); m.put(IN.plant,1,7,{}); m.put(IN.plant,12,7,{});
+  m.put(IN.desk,10,6,{fw:2,fh:1}); m.act(10,6,2,1,'DONATE A FISH',function(){ TW.shop('museum'); }); m.put(IN.plant,1,7,{}); m.put(IN.plant,12,7,{});
   wallArt(m,function(){ return IN.frame(1); },3,-10); wallArt(m,function(){ return IN.frame(2); },6,-10); wallArt(m,function(){ return IN.frame(3); },9,-10);
 };
 TW.MAPS.workshop=function(m){

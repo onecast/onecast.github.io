@@ -104,6 +104,10 @@ T.obj={
   well:function(){ return memo('well',function(){ return mk(20,26,function(r){ r(1,14,18,11,'#8A8A96'); r(1,14,18,2,'#B4B4C0'); r(3,17,6,3,'#6E6E7A'); r(11,20,6,3,'#6E6E7A'); r(1,2,2,13,'#5A3E22'); r(17,2,2,13,'#5A3E22'); r(0,0,20,4,'#8A2E2E'); r(0,3,20,1,'#6A2020'); r(9,4,1,7,'#C8B48A'); r(7,10,5,4,'#6A4424'); }); }); },
   rowboat:function(){ return memo('rowboat',function(){ return mk(34,16,function(r){ r(2,5,30,8,'#8A5A30'); r(0,6,34,5,'#8A5A30'); r(2,5,30,2,'#B08050'); r(4,7,26,4,'#5A3E22'); r(10,7,2,4,'#B08050'); r(21,7,2,4,'#B08050'); r(2,12,30,2,'#3A2A1A'); r(14,2,1,9,'#C8A878'); }); }); },
   flowerbed:function(v){ return memo('fbed'+v,function(){ var P=T.P; return mk(16,10,function(r){ r(0,3,16,7,'#5A3E22'); r(1,4,14,5,'#3A2A1A'); for(var i=0;i<5;i++){ var fc=P.flower[(i+v)%P.flower.length]; r(2+i*3,3,1,3,P.snow?'#C8D8E6':'#3A8038'); r(1+i*3,1,3,2,fc); } }); }); },
+  cart:function(){ return memo('cart',function(){ return mk(30,34,function(r){ // Rosa's food cart, for while the diner is shut
+    for(var x=0;x<30;x+=4) r(x,0,4,7,(x/4)%2?'#F4F0E0':'#B8423A'); r(0,7,30,1,'rgba(0,0,0,.25)'); r(2,7,1,12,'#6A6E7A'); r(27,7,1,12,'#6A6E7A');
+    r(1,17,28,12,'#C89A66'); r(1,17,28,2,'#E0B888'); r(1,27,28,2,'#8A5A30'); r(5,13,6,4,'#8A8E9A'); r(6,11,4,2,'#D6EEF8'); r(15,14,5,3,'#F4F0E0'); r(22,13,3,4,'#B8423A');
+    r(4,29,6,5,'#2A2E3A'); r(20,29,6,5,'#2A2E3A'); r(6,31,2,2,'#8A8E9A'); r(22,31,2,2,'#8A8E9A'); T.text(r,'FOOD',8,20,'#5A3414'); }); }); },
   stump:function(){ return memo('stump',function(){ return mk(14,12,function(r){ r(1,3,12,8,'#6A4A2A'); r(0,9,14,3,'#5A3E22'); r(1,1,12,4,'#C8A878'); r(3,2,8,2,'#B08E5A'); r(6,2,2,2,'#8A6A40'); }); }); },
   log:function(){ return memo('log',function(){ return mk(46,18,function(r){ r(2,4,42,11,'#6A4A2A'); r(2,4,42,2,'#8A6A40'); r(0,5,4,9,'#C8A878'); r(1,7,2,5,'#B08E5A'); r(42,5,4,9,'#5A3E22'); r(10,9,8,1,'#5A3E22'); r(26,11,10,1,'#5A3E22'); r(20,1,2,4,'#6A4A2A'); r(21,0,5,2,'#6A4A2A'); if(T.P.snow) r(4,3,38,2,'#F6FBFF'); else { r(14,3,6,2,'#4A9A44'); r(30,3,4,2,'#4A9A44'); } }); }); }
 };

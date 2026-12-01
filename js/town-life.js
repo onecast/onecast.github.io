@@ -86,7 +86,7 @@ TW.onTalk=function(n){ var id=n.id, P=TW.NPC[id], f=fr(id), g=G();
   var ev=nextEvent(id); if(ev) return playEvent(id,ev);
   var first=f.t!==day(), gifted=f.g===day(), keeps=KEEP[id]&&TW.map.id===KEEP[id].map, picks=[];
   if(keeps) picks.push({t:KEEP[id].label,gold:true,fn:function(){ TW.endTalk(true); KEEP[id].fn(); }});
-  picks.push({t:gifted?'GIFT GIVEN TODAY':'GIVE A FISH',gold:!keeps&&!gifted,fn:function(){ if(gifted){ TW.endTalk(true); TW.say(who(id),'You\'ve already given me something today. Tomorrow!'); return; } TW.endTalk(true); giftPicker(id); }});
+  picks.push({t:gifted?'GIFT GIVEN TODAY':'GIVE A GIFT',gold:!keeps&&!gifted,fn:function(){ if(gifted){ TW.endTalk(true); TW.say(who(id),'You\'ve already given me something today. Tomorrow!'); return; } TW.endTalk(true); giftPicker(id); }});
   picks.push({t:'BYE',fn:function(){}});
   if(first) N.me('town_talk',{p_npc:id}).then(function(r){ setTown(r.town); if(r.gain) toast('+'+r.gain+' friendship with '+P.name.split(' ')[P.name.split(' ').length-2]||P.name); present(); }).catch(function(){});
   return TW.say(who(id),[{t:dailyLine(id),pick:picks}]); };
@@ -95,7 +95,7 @@ var KEEP={gus:{map:'baitshop',label:'SHOP',fn:function(){ TW.say(who('gus'),[{t:
       {t:'BAIT',gold:true,fn:function(){ TW.endTalk(true); UI.open('baitOv'); }},{t:'RODS & REELS',fn:function(){ TW.endTalk(true); UI.open('rodOv'); }},{t:'GEAR',fn:function(){ TW.endTalk(true); UI.open('gearOv'); }},{t:'NEVER MIND',fn:function(){}}]}]); }},
   silas:{map:'harlow',label:'BOATS',fn:function(){ UI.open('dockOv'); }}};
 TW.KEEP=KEEP;
-TW.shop=function(kind){ var id={bait:'gus',diner:'rosa',workshop:'hank'}[kind], n=folk[id];
+TW.shop=function(kind){ var id={bait:'gus',diner:'rosa',workshop:'hank',museum:'mae'}[kind], n=folk[id];
   if(n&&n.m===TW.map.id) return TW.talkTo(n);
   var s=typeof TW.NPC[id].sched==='function'?TW.NPC[id].sched():TW.NPC[id].sched, open=s.filter(function(x){ return x[1]===TW.map.id; })[0];
   return TW.say(null,'Nobody is behind the counter.'+(open?' '+TW.NPC[id].name.split(' ')[0]+' is here from '+clock(open[0])+'.':'')); };
@@ -134,11 +134,8 @@ TW.people=function(){ TW.panel('THE PEOPLE OF HARLOW',function(body){ var ul=el(
   body.appendChild(el('p','note','Talk to people once a day and bring them fish they love. As you become friends they\'ll tell you more, and give you things you can\'t buy.')); body.appendChild(ul); }); };
 
 /* ---------- other things in town ---------- */
-TW.board=function(){ UI.open('newsOv'); };
 TW.mail=function(){ return TW.say(null,'No mail today.'); };
 TW.rest=function(){ return TW.say(null,'You sit on the bed for a minute. Your lines are still in the water.'); };
-TW.display=function(){ return TW.say(null,'An empty glass case. A little brass plate says: RESERVED.'); };
-TW.ruin=function(){ return TW.say(null,'The windows are boarded up. Nobody has been inside in years.'); };
 
 /* ---------- start-up ---------- */
 function boot(){ var b=$('townBtn'); if(b) b.onclick=function(){ TW.enter(); };

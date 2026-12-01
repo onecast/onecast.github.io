@@ -793,3 +793,12 @@ body.in-town .tipbox,body.in-town .coach,body.in-town .app-banner{display:none}
 .people .row,.gift-list .row{grid-template-columns:auto minmax(0,1fr) auto}
 .people .sub{font:17px/1.15 var(--term);color:var(--muted)}
 .people .sub b{color:var(--ice)}
+.proj-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.proj-head .face canvas,.rows .face canvas{width:60px;height:55px;image-rendering:pixelated}
+.proj-list .club-bar{margin:5px 0 3px;height:10px}
+.rows .club-bar{margin:5px 0 3px;height:10px}
+.rows li.empty{display:block;padding:10px;background:var(--panel-lo);border:3px solid var(--edge);font:18px/1.2 var(--term);color:var(--muted)}
+.mus-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:4px}
+.mus-cell{display:grid;justify-items:center;align-content:center;gap:2px;min-height:44px;padding:5px 3px;background:var(--panel-lo);border:2px solid var(--edge)}
+.mus-cell.on{border-color:var(--gold-lo)}
+.mus-cell span{font:14px/1 var(--term);color:var(--muted);text-align:center}

@@ -23,7 +23,7 @@ const B='http://localhost:'+(process.env.PORT||8810),Q='/?server='+B+'&key=test'
   await p.keyboard.press('e'); await p.waitForTimeout(500); await p.screenshot({path:SH+'meet-gus.png'}); let t=await talkThrough(); console.log('meeting Gus:', t.seen.length, 'lines, last:', JSON.stringify(t.seen[t.seen.length-1])); await p.waitForTimeout(900);
   console.log('met:', await p.evaluate(()=>!!TOWN.friend('gus').t), '| toast:', await p.evaluate(()=>document.getElementById('toast').textContent));
   await p.keyboard.press('e'); await p.waitForTimeout(400); t=await talkThrough(); console.log('second talk:', JSON.stringify(t.seen), 'choices:', t.pick.join(' / '));
-  await pickBtn('GIVE A FISH'); await p.waitForTimeout(500); await p.screenshot({path:SH+'gift.png'});
+  await pickBtn('GIVE A GIFT'); await p.waitForTimeout(500); await p.screenshot({path:SH+'gift.png'});
   console.log('gift list:', await p.evaluate(()=>[...document.querySelectorAll('.gift-list .nm')].map(e=>e.textContent).join(', ')));
   await p.evaluate(()=>[...document.querySelectorAll('.gift-list li')].find(l=>/catfish/i.test(l.textContent)).querySelector('button').click()); await p.waitForTimeout(900);
   console.log('after the gift:', await p.evaluate(()=>JSON.stringify({toast:document.getElementById('toast').textContent,says:TOWN._.talk()&&TOWN._.talk().text,pts:TOWN.friend('gus').p,knows:TOWN.friend('gus').k,fishLeft:G.s.fish.length}))); await p.screenshot({path:SH+'gift-thanks.png'});
