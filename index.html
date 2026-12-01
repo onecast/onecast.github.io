@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230A1530'/%3E%3Cpath d='M3 8h2v1H3zM5 7h2v3H5zM7 6h5v5H7zM12 7h1v3h-1zM10 7h1v1h-1z' fill='%23FFC94A'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/game.css?v=7e63f7a0">
+<link rel="stylesheet" href="css/game.css?v=2e347951">
 </head>
 <body>
 <div class="game" id="game">
@@ -114,6 +114,7 @@
   <div class="overlay" id="dockOv" hidden><div class="dialog wide"><div class="d-head"><h2 class="d-title">THE DOCK</h2><button class="x" data-close type="button" aria-label="Close">X</button></div><p class="note">Collect boats and take one out. The boat you take out decides which water you can fish, gives you its bonus, and shows up in the scene. Invite friends aboard from the Friends screen.</p><div id="dockRows" style="display:grid;gap:8px"></div></div></div>
   <div class="overlay" id="eventOv" hidden><div class="dialog wide"><div class="d-head"><h2 class="d-title">HAPPY HALLOWEEN!</h2><button class="x" data-close type="button" aria-label="Close">X</button></div><div id="eventBody" class="event-body"></div></div></div>
   <div class="overlay" id="derbyOv" hidden><div class="dialog wide"><div class="d-head"><h2 class="d-title">WEEKEND DERBY</h2><button class="x" data-close type="button" aria-label="Close">X</button></div><div id="derbyBody" class="derby-body"></div></div></div>
+  <div class="overlay" id="clubOv" hidden><div class="dialog wide"><div class="d-head"><h2 class="d-title">CLUBS</h2><button class="x" data-close type="button" aria-label="Close">X</button></div><div id="clubBody" class="derby-body"></div></div></div>
   <div class="overlay" id="rodOv" hidden><div class="dialog"><div class="d-head"><h2 class="d-title">RODS AND REELS</h2><button class="x" data-close type="button" aria-label="Close">X</button></div><div id="rodRows" class="rows"></div></div></div>
   <div class="overlay" id="gearOv" hidden><div class="dialog"><div class="d-head"><h2 class="d-title">GEAR SHOP</h2><button class="x" data-close type="button" aria-label="Close">X</button></div><div id="gearRows" class="rows"></div></div></div>
   <div class="overlay" id="shopOv" hidden><div class="dialog">
@@ -221,7 +222,7 @@
   <div class="overlay" id="suggestOv" hidden><div class="dialog"><div class="d-head"><h2 class="d-title">SUGGEST A LAKE</h2><button class="x" data-close type="button" aria-label="Close">X</button></div><p class="note">Know a famous lake or pond that should be on the map? Public, well-known places only, never someone's house or school.</p><input class="field small" id="sgLake" placeholder="Lake name" maxlength="60"><input class="field small" id="sgPlace" placeholder="Where is it?" maxlength="60"><p class="err" id="sgErr"></p><button class="go" id="sgGo" type="button">SEND</button></div></div>
 </div>
 
-<script src="js/data.js?v=8f0f2419"></script>
+<script src="js/data.js?v=8e329452"></script>
 <script src="js/art.js?v=f43b24c0"></script>
 <script src="js/fishart.js?v=a4a18b18"></script>
 <script src="js/boats.js?v=3f496b07"></script>
@@ -231,8 +232,9 @@
 <script src="js/native.js?v=dcb69ce6"></script>
 <script src="js/lure.js?v=073a54a0"></script>
 <script src="js/scenes.js?v=43ddbc30"></script>
-<script src="js/ui.js?v=609d5594"></script>
+<script src="js/ui.js?v=d8139ad1"></script>
 <script src="js/derby.js?v=3cf7160f"></script>
+<script src="js/club.js?v=b152c408"></script>
 <script src="js/event.js?v=3884e794"></script>
 <script src="js/tank.js?v=cd318855"></script>
 <script src="js/presence.js?v=7be3f6f8"></script>

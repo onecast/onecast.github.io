@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <title>One Cast Admin</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
-<link rel="stylesheet" href="css/game.css?v=7e63f7a0">
+<link rel="stylesheet" href="css/game.css?v=2e347951">
 <style>
 .cheat-row{padding:8px;margin:6px 0;background:#14284A;border:2px solid #4A2A3A;font:16px/1.3 monospace;color:#EAF5FF}
 .cheat-row .pbtn{margin:6px 6px 0 0}
@@ -41,12 +41,13 @@ body{overflow:auto;padding:16px}
     <span class="k">CHEAT WATCH</span><div id="cheats"></div>
     <span class="k">POST A NOTICE TO THE WORLD NEWS</span><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px"><input class="field small" id="notice" maxlength="160" placeholder="Season 2 starts Friday!"><button class="pbtn gold" id="postNotice">POST</button></div>
     <span class="k">FIND A PLAYER</span><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px"><input class="field small" id="q" placeholder="name, #tag or id"><button class="pbtn" id="find">FIND</button></div><div id="found" style="display:grid;gap:6px"></div>
+    <span class="k">CLUBS</span><div id="clubs" style="display:grid;gap:6px"></div>
     <span class="k">OPEN REPORTS</span><div id="reports" style="display:grid;gap:6px"></div>
     <span class="k">LAKE SUGGESTIONS</span><div id="sugg" style="display:grid;gap:6px"></div>
     <span class="k">RECENTLY SEEN</span><div id="recent" style="display:grid;gap:6px"></div>
   </div>
 </div>
-<script src="js/data.js?v=8f0f2419"></script>
+<script src="js/data.js?v=8e329452"></script>
 <script src="js/net.js?v=07f2d100"></script>
 <script>
 (function(){
@@ -81,6 +82,9 @@ function playerLine(p){ var d=document.createElement('div'); d.className='line';
   nb.title='Their fish never show on leaderboards, the derby or world records, and never win prizes. Their profile and fish tank still show.';
   nb.onclick=function(){ rpc('admin_player',{p_pid:p.pid,p_action:'noboard',p_value:String(!p.noBoard)}).then(function(){ p.noBoard=!p.noBoard; nb.textContent=p.noBoard?'PUT BACK ON LEADERBOARDS':'KEEP OFF LEADERBOARDS'; alert(p.noBoard?p.name+' is off the leaderboards.':p.name+' is back on the leaderboards.'); }).catch(function(e){ alert(e.message); }); };
   b.appendChild(nb);
+  var cm=document.createElement('button'); cm.className='pbtn'; cm.textContent=p.chatMuted?'UNMUTE CHAT':'MUTE CHAT'; cm.title='Stops this player from typing in club chat and clears what they wrote';
+  cm.onclick=function(){ rpc('admin_player',{p_pid:p.pid,p_action:'chatmute',p_value:String(!p.chatMuted)}).then(function(){ p.chatMuted=!p.chatMuted; cm.textContent=p.chatMuted?'UNMUTE CHAT':'MUTE CHAT'; alert(p.chatMuted?p.name+' is muted in club chat and their messages are gone.':p.name+' can chat again.'); }).catch(function(e){ alert(e.message); }); };
+  b.appendChild(cm);
   var bs=document.createElement('select'); bs.className='pbtn'; bs.title='Pick a bait to gift';
   window.OC.BAITS.forEach(function(x){ var o=document.createElement('option'); o.value=x.id; o.textContent=x.name; bs.appendChild(o); });
   var gbt=document.createElement('button'); gbt.className='pbtn gold'; gbt.textContent='GIFT BAIT';
@@ -100,13 +104,29 @@ function load(){
   rpc('admin_overview',{}).then(function(o){
     localStorage.setItem('onecast.admin',key); $('keyBox').hidden=true; $('over').hidden=false;
     $('stats').innerHTML=[['PLAYERS',o.players],['ONLINE NOW',o.online],['FISH KEPT',o.fish],['LEGENDS CAUGHT',o.legendsCaught]].map(function(s){ return '<div class="fact"><span class="k">'+s[0]+'</span><span class="v">'+s[1]+'</span></div>'; }).join('');
-    loadStats(); loadCheats();
-    var r=$('reports'); r.innerHTML=o.reports.length?'':'<p class="note">No open reports.</p>'; o.reports.forEach(function(x){ var d=document.createElement('div'); d.className='line'; d.innerHTML='<div><b>'+esc(x.target)+'</b> reported by '+esc(x.reporter)+' for <b>'+esc(x.reason)+'</b><br><small style="color:var(--muted)">'+new Date(x.at).toLocaleString()+'</small></div>'; var b=document.createElement('div'); b.className='b';
+    loadStats(); loadCheats(); loadClubs();
+    var r=$('reports'); r.innerHTML=o.reports.length?'':'<p class="note">No open reports.</p>'; o.reports.forEach(function(x){ var d=document.createElement('div'); d.className='line'; d.innerHTML='<div><b>'+esc(x.target)+'</b> reported by '+esc(x.reporter)+' for <b>'+esc(x.reason)+'</b>'+(x.note?'<br>They wrote: <b style="color:#FFC94A">"'+esc(x.note)+'"</b>':'')+'<br><small style="color:var(--muted)">'+new Date(x.at).toLocaleString()+'</small></div>'; var b=document.createElement('div'); b.className='b';
       [['HIDE','hide','true'],['BAN','ban','true'],['RENAME','rename',null]].forEach(function(a){ var btn=document.createElement('button'); btn.className='pbtn'+(a[1]==='ban'||a[1]==='takecoins'||a[1]==='setcoins'?' danger':''); btn.textContent=a[0]; btn.onclick=function(){ var v=a[2]||prompt('New name:'); if(!v) return; rpc('admin_player',{p_pid:x.targetPid,p_action:a[1],p_value:v}).then(load).catch(function(e){ alert(e.message); }); }; b.appendChild(btn); });
       var ok=document.createElement('button'); ok.className='pbtn'; ok.textContent='DISMISS'; ok.onclick=function(){ rpc('admin_report',{p_id:x.id,p_handled:true}).then(load); }; b.appendChild(ok); d.appendChild(b); r.appendChild(d); });
     var s=$('sugg'); s.innerHTML=o.suggestions.length?'':'<p class="note">No suggestions waiting.</p>'; o.suggestions.forEach(function(x){ var d=document.createElement('div'); d.className='line'; d.innerHTML='<div><b>'+esc(x.lake)+'</b> · '+esc(x.place)+'<br><small style="color:var(--muted)">from '+esc(x.by)+'</small></div>'; var b=document.createElement('div'); b.className='b'; ['approved','rejected'].forEach(function(st){ var btn=document.createElement('button'); btn.className='pbtn'+(st==='approved'?' gold':''); btn.textContent=st.toUpperCase(); btn.onclick=function(){ rpc('admin_suggestion',{p_id:x.id,p_status:st}).then(load); }; b.appendChild(btn); }); d.appendChild(b); s.appendChild(d); });
     var rc=$('recent'); rc.innerHTML=''; o.recent.slice(0,30).forEach(function(p){ rc.appendChild(playerLine(p)); });
   }).catch(function(e){ $('err').textContent=e.message; $('keyBox').hidden=false; });
+}
+/* Clubs: every club, with its chat. You can take messages down, rename a club or close it. */
+function loadClubs(){
+  rpc('admin_clubs',{}).then(function(list){ var box=$('clubs'); box.innerHTML=list.length?'':'<p class="note">No clubs yet.</p>';
+    list.forEach(function(c){ var d=document.createElement('div'); d.className='line'; d.style.display='grid';
+      d.innerHTML='<div><b>'+esc(c.name)+'</b> · '+c.members+' members · Lodge '+c.lodge+' · '+c.msgs+' chat messages'+(c.lastMsg?' (last '+new Date(c.lastMsg).toLocaleString()+')':'')+(c.motto?'<br><small style="color:var(--muted)">Motto: '+esc(c.motto)+'</small>':'')+'</div>';
+      var b=document.createElement('div'); b.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:6px'; var view=document.createElement('div'); view.style.cssText='display:grid;gap:3px;margin-top:6px';
+      [['READ CHAT',function(){ rpc('admin_clubs',{p_club:c.id}).then(function(x){ view.innerHTML='<small style="color:var(--muted)">Members: '+x.members.map(function(m){ return esc(m.name)+(m.role!=='member'?' ('+m.role+')':'')+(m.muted?' [muted]':''); }).join(', ')+'</small>';
+          x.chat.filter(function(m){ return m.kind==='say'; }).forEach(function(m){ var r=document.createElement('div'); r.innerHTML='<small style="color:var(--muted)">'+new Date(m.at).toLocaleString()+'</small> <b>'+esc(m.name)+':</b> '+esc(m.text)+' ';
+            var x2=document.createElement('button'); x2.className='pbtn'; x2.style.cssText='font-size:7px;padding:4px'; x2.textContent='DELETE'; x2.onclick=function(){ rpc('admin_clubs',{p_club:c.id,p_action:'delmsg',p_value:String(m.id)}).then(function(){ r.remove(); }).catch(function(e){ alert(e.message); }); }; r.appendChild(x2); view.appendChild(r); });
+          if(!x.chat.some(function(m){ return m.kind==='say'; })) view.innerHTML+='<p class="note">Nobody has typed anything.</p>'; }).catch(function(e){ alert(e.message); }); }],
+       ['RENAME',function(){ var v=prompt('New name for '+c.name+':',c.name); if(!v) return; rpc('admin_clubs',{p_club:c.id,p_action:'rename',p_value:v}).then(loadClubs).catch(function(e){ alert(e.message); }); }],
+       ['CLOSE CLUB',function(){ if(!confirm('Close '+c.name+' for good? Everyone is removed and the Lodge is gone.')) return; rpc('admin_clubs',{p_club:c.id,p_action:'delete'}).then(loadClubs).catch(function(e){ alert(e.message); }); }]
+      ].forEach(function(a){ var btn=document.createElement('button'); btn.className='pbtn'+(a[0]==='CLOSE CLUB'?' danger':''); btn.textContent=a[0]; btn.onclick=a[1]; b.appendChild(btn); });
+      d.appendChild(b); d.appendChild(view); box.appendChild(d); });
+  }).catch(function(e){ $('clubs').innerHTML='<p class="note">'+esc(e.message)+'</p>'; });
 }
 /* Cheat Watch: things the server noticed. Nothing is automatic: look, then decide. */
 var CHEAT_WHY={bot_reactions:'Strikes answered faster than a person can see them (a script)',skipped_fight:'Won a lure fight faster than the meter can fill (skipped the fight)',

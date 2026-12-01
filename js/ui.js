@@ -5,7 +5,7 @@ var D=window.OC, A=window.ART, N=window.NET, M=window.WMAP, SC=window.SCENE, G=w
 function $(id){ return document.getElementById(id); }
 function el(tag,cls,html){ var e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-var OVERLAYS=['eventOv','derbyOv','rodOv','dockOv','menuOv','tackleOv','baitOv','gearOv','shopOv','bucketOv','fishOv','cardOv','journalOv','legendOv','achOv','boardOv','friendsOv','tradeOv','profileOv','newsOv','mapOv','guideOv','saveOv','helpOv','awayOv','reportOv','suggestOv'];
+var OVERLAYS=['eventOv','derbyOv','clubOv','rodOv','dockOv','menuOv','tackleOv','baitOv','gearOv','shopOv','bucketOv','fishOv','cardOv','journalOv','legendOv','achOv','boardOv','friendsOv','tradeOv','profileOv','newsOv','mapOv','guideOv','saveOv','helpOv','awayOv','reportOv','suggestOv'];
 var RENDER={rodOv:renderRods,guideOv:renderGuide,dockOv:renderDock,menuOv:renderMenu,tackleOv:renderTackle,baitOv:renderBaitShop,gearOv:renderGear,shopOv:renderShop,bucketOv:renderBucket,journalOv:renderJournal,legendOv:renderLegends,achOv:renderAch,boardOv:renderBoard,friendsOv:renderFriends,newsOv:renderNews,mapOv:renderMap,saveOv:renderSave};
 UI.open=function(id){ OVERLAYS.forEach(function(o){ if(o!==id&&o!=='cardOv') $(o).hidden=true; }); $(id).hidden=false; if(RENDER[id]) RENDER[id](); var f=$(id).querySelector('.x,button,select,input'); if(f&&id!=='mapOv') try{ f.focus({preventScroll:true}); }catch(e){} if(id==='mapOv') G.coachEvent&&G.coachEvent('map'); };
 UI.closeAll=function(){ OVERLAYS.forEach(function(o){ $(o).hidden=true; }); $('resetAsk').hidden=true; $('reset').hidden=false; if(G.tradeId){ stopTradePoll(); } if(G.s){ G.renderAll(); G.checkAch(); } };
@@ -43,6 +43,7 @@ function renderMenu(){
     ['book','FISH JOURNAL',Object.keys(G.s.journal).filter(function(k){ return k.indexOf('legend:')!==0&&D.SP_BY_ID[k]&&!D.SP_BY_ID[k].event; }).length+' of '+D.SPECIES.length+' species','journalOv'],
     ['book','GUIDEBOOKS',(G.s.gear.books||[]).length+' of 2 · best times, baits and legend secrets','guideOv'],
     ['trophy','WEEKEND DERBY',UI.derbyBlurb?UI.derbyBlurb():'Biggest fish of the weekend wins','derbyOv'],
+    ['friends','CLUBS',UI.clubBlurb?UI.clubBlurb():'Team up and build a Lodge','clubOv'],
     ['trophy','LEADERBOARD','World, region and species boards','boardOv'],
     ['friends','FRIENDS AND TRADING',G.s.friends.filter(function(f){ return f.status==='accepted'; }).length+' friends'+(G.s.trades.length?' · '+G.s.trades.length+' open trade'+(G.s.trades.length>1?'s':''):'')+pendingTxt(),'friendsOv'],
     ['news','WORLD NEWS',unread?unread+' new':'Legends, records and rare fish','newsOv'],
@@ -285,7 +286,7 @@ function sellFish(ids){
   if(!fish.length) return Promise.resolve(false);
   var p=Promise.resolve(true);
   if(bests.length){ var body=el('div','stand'); body.appendChild(A.fishImg(bests[0].sp,40,false,2,bests[0].variant,null,'')); p=UI.confirm({title:'SELL YOUR BEST?',body:body,note:(bests.length===1?'That '+D.fmtWeight(bests[0].lb)+' '+D.SP_BY_ID[bests[0].sp].name.toLowerCase()+' is your biggest of its kind':bests.length+' of these are your biggest of their kind')+'. Sold fish leave the leaderboard.',yes:'SELL ANYWAY',no:'KEEP'}); }
-  return p.then(function(v){ if(!v) return false; return N.me('sell_fish',{p_ids:fish.map(function(f){ return f.id; })}).then(function(r){ G.s.fish=G.s.fish.filter(function(f){ return ids.indexOf(f.id)<0||!sellable(f); }); G.s.coins=r.coins; G.bump(); flyCoins(); G.toast('Sold '+r.sold+' fish for '+D.money(r.total)+'.',2600,'good'); G.coachEvent('sell'); renderBucket(); G.renderHUD(); return true; }).catch(function(e){ G.fail(e); return false; }); });
+  return p.then(function(v){ if(!v) return false; return N.me('sell_fish',{p_ids:fish.map(function(f){ return f.id; })}).then(function(r){ G.s.fish=G.s.fish.filter(function(f){ return ids.indexOf(f.id)<0||!sellable(f); }); G.s.coins=r.coins; G.bump(); flyCoins(); G.toast('Sold '+r.sold+' fish for '+D.money(r.total)+(r.clubBonus?' (+'+D.money(r.clubBonus)+' Lodge bonus)':'')+'.',2600,'good'); G.coachEvent('sell'); renderBucket(); G.renderHUD(); return true; }).catch(function(e){ G.fail(e); return false; }); });
 }
 $('sellAll').onclick=function(){ sellFish(G.s.fish.map(function(f){ return f.id; })); };
 $('sellSmall').onclick=function(){ sellFish(G.s.fish.filter(function(f){ return !isBest(f); }).map(function(f){ return f.id; })); };
@@ -406,7 +407,7 @@ UI.profile=function(pid){
   var body=$('profileBody'); body.innerHTML='<div class="empty">Loading...</div>'; UI.open('profileOv');
   N.rpc('get_profile',{p_pid:pid}).then(function(p){ body.innerHTML=''; if(!p){ body.innerHTML='<div class="empty">This angler is not available.</div>'; return; }
     var head=el('div','profile-head'); var c=A.fisherCanvas(p.outfit||D.DEFAULT_OUTFIT), cc=document.createElement('canvas'); cc.width=c.width; cc.height=c.height; cc.className='px'; cc.getContext('2d').drawImage(c,0,0); head.appendChild(cc);
-    head.appendChild(el('div',null,'<div class="pn">'+esc(p.name)+'<small style="color:#93B2D2">#'+p.tag+'</small>'+(p.founder?'<span class="tag gold">FOUNDER</span>':'')+(p.champ?'<span class="tag gold">CHAMPION x'+p.champ+'</span>':'')+'</div><div class="ps"><span class="dot'+(p.online?' on':'')+'"></span>'+(p.online?'Fishing right now':'Last seen a while ago')+' · '+esc(D.SPOT_BY_ID[p.spot]?D.SPOT_BY_ID[p.spot].name:'')+' · playing since '+new Date(p.since).toLocaleDateString()+'</div>')); body.appendChild(head);
+    head.appendChild(el('div',null,'<div class="pn">'+esc(p.name)+'<small style="color:#93B2D2">#'+p.tag+'</small>'+(p.founder?'<span class="tag gold">FOUNDER</span>':'')+(p.champ?'<span class="tag gold">CHAMPION x'+p.champ+'</span>':'')+'</div>'+(p.club?'<div class="ps">Club: <b style="color:var(--gold)">'+esc(p.club.name)+'</b> · Lodge level '+p.club.lodge+'</div>':'')+'<div class="ps"><span class="dot'+(p.online?' on':'')+'"></span>'+(p.online?'Fishing right now':'Last seen a while ago')+' · '+esc(D.SPOT_BY_ID[p.spot]?D.SPOT_BY_ID[p.spot].name:'')+' · playing since '+new Date(p.since).toLocaleDateString()+'</div>')); body.appendChild(head);
     if(pid===G.s.pid){ body.appendChild(renameBox()); body.appendChild(logoutBox()); }
     body.appendChild(facts([['CATCHES',String(p.stats.catches||0)],['SPECIES',String(p.stats.species||0)],['BIGGEST',D.fmtWeight(+p.stats.bestlb||0)],['LEGENDS',String(p.stats.legends||0)],['REGIONS',String(p.stats.regions||0)],['RARE',(p.stats.golden||0)+' gold · '+(p.stats.albino||0)+' albino']]));
     if(p.legends.length){ body.appendChild(el('div','gear-group','LEGENDS OWNED')); p.legends.forEach(function(l){ body.appendChild(legendCard(l,l.owner===G.s.pid)); }); }
