@@ -51,7 +51,7 @@ function drawCook(body,where){ var g=G(), M=D.TOWN.meals, bag=st().bag||{}, have
     var li=el('li','row'+(known?'':' dim')), pic=el('div','ic'), sp=Object.keys(m.fish||{})[0];
     if(sp) pic.appendChild(A.fishImg(sp,Math.min(30,A.sceneLen(D.SP_BY_ID[sp].max)+8),!known,2,null,null,m.name)); else pic.innerHTML='<span class="pie"></span>';
     li.appendChild(pic);
-    li.appendChild(el('div',null,'<div class="nm">'+esc(m.name)+'</div><div class="sub">For <b>'+mins(m.mins*60000)+'</b>: <b style="color:var(--sonar)">'+esc(buffText(m.buff))+'</b></div><div class="sub needs">'+(known?'Needs: '+need.join(' · '):'Rosa teaches this at <b>'+m.hearts+' heart'+(m.hearts===1?'':'s')+'</b>')+'</div>'));
+    li.appendChild(el('div',null,'<div class="nm">'+esc(m.name)+'</div><div class="sub">For <b>'+mins(m.mins*60000)+'</b>: <b style="color:var(--sonar)">'+esc(buffText(m.buff))+'</b></div><div class="sub needs">'+(known?'Needs: '+need.join(', '):'Rosa teaches this at <b>'+m.hearts+' heart'+(m.hearts===1?'':'s')+'</b>')+'</div>'));
     var b=btn('pbtn'+(ok?' gold':''),'COOK',function(){ b.disabled=true; N.me('town_cook',{p_meal:id}).then(function(r){ apply(r); g.s.fish=g.s.fish.filter(function(f){ return r.used.indexOf(f.id)<0; });
       g.toast('You ate '+m.name+'. For '+mins(m.mins*60000)+', '+buffText(m.buff)+'.',4200,'good'); if(root.NATIVE) root.NATIVE.buzz('big'); drawCook(body,where); }).catch(function(e){ b.disabled=false; g.fail(e); }); });
     b.disabled=!ok; li.appendChild(b); ul.appendChild(li); });

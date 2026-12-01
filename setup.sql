@@ -2884,6 +2884,14 @@ end $$;
 
 select oc_ensure_season();
 
+-- December 2026: one World News post the first time this version of the server is installed.
+do $$ begin
+  if not exists (select 1 from config where k = 'news_harlow2026') then
+    perform oc_news('notice', null, 'The town of Harlow is open! Press TOWN to walk around: meet the people who live there, fix the place up, decorate your own cabin, cook, and find out what your grandfather left in the lake. Clubs are open too: start one from the menu, or at the Club Lodge in town. On the website now, and in the iPhone app with its next update.', '{}'::jsonb);
+    insert into config (k, v) values ('news_harlow2026', 'true'::jsonb);
+  end if;
+end $$;
+
 -- Halloween 2026: one World News post when the event goes live (only once, and only while it is on).
 do $$ begin
   if oc_event_on('halloween') and not exists (select 1 from config where k = 'news_halloween2026') then
