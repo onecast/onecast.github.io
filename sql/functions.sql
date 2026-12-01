@@ -1583,7 +1583,7 @@ create or replace function public.oc_club_week(ts timestamptz) returns text lang
   select 'w' || to_char(date_trunc('week', ts at time zone 'America/New_York'), 'YYYY-MM-DD');
 $$;
 create or replace function public.oc_club_cfg() returns jsonb language sql stable as $$
-  select coalesce((select v from config where k = 'clubs'), '{"max":20,"create":5000,"lodge":[50000,250000,1000000,5000000,25000000],"prizes":[25000,12000,6000],"minPts":100,"fishCap":500}'::jsonb) $$;
+  select coalesce((select v from config where k = 'clubs'), '{"max":20,"create":5000,"lodge":[75000,400000,1500000,7500000,40000000],"prizes":[25000,12000,6000],"minPts":100,"fishCap":500}'::jsonb) $$;
 -- Lodge level of the club a player is in (0 with no club). Each level: fish sell for 1% more and bites come 1% sooner.
 create or replace function public.oc_lodge(p_pid uuid) returns int language sql stable as $$
   select coalesce((select c.lodge from club_members m join clubs c on c.id = m.club where m.pid = p_pid), 0) $$;

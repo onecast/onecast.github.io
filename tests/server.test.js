@@ -756,7 +756,7 @@ console.log('clubs and the Lodge');
   // the Lodge
   ok(rpc('club_donate',[B.pid,B.secret,50]).error==='chip in at least $100','smallest gift is $100');
   r=rpc('club_donate',[B.pid,B.secret,20000]); ok(r.ok&&r.club.bank===20000&&r.club.lodge===0&&coins(B)===80000,'chip in $20,000');
-  r=rpc('club_donate',[A.pid,A.secret,100000]); ok(r.levelUp&&r.gave===30000&&r.club.lodge===1&&r.club.bank===0&&coins(A)===365000,'the Lodge levels up and only takes what it needs');
+  r=rpc('club_donate',[A.pid,A.secret,100000]); ok(r.levelUp&&r.gave===55000&&r.club.lodge===1&&r.club.bank===0&&coins(A)===340000,'the Lodge levels up and only takes what it needs');
   ok(+sql(`select oc_lodge('${C.pid}')`)===1&&+sql(`select oc_lodge('${X.pid}')`)===0,'Lodge level 1 for members, 0 for everyone else');
   // sell bonus: +1%
   sql(`insert into fish (pid,species,lb,inches,bait,spot,period,caught_by) values ('${C.pid}','largemouth',5,20,'worm','basslake','day','${C.pid}'), ('${X.pid}','largemouth',5,20,'worm','basslake','day','${X.pid}')`);

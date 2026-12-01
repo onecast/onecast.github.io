@@ -17,6 +17,7 @@ const click=(p,txt)=>p.evaluate(t=>{ const b=[...document.querySelectorAll('#clu
   console.log('created:', await a.evaluate(()=>JSON.stringify({club:G.s.club,coins:G.s.coins})));
   await b.evaluate(()=>UI.open('clubOv')); await b.waitForTimeout(900); await b.screenshot({path:SH+'find-computer.png'});
   await click(b,'JOIN'); await b.waitForTimeout(1500); console.log('joined:', await b.evaluate(()=>JSON.stringify(G.s.club)));
+  sql(`update clubs set bank=25000`); await b.evaluate(()=>UI.open('clubOv')); await b.waitForTimeout(900);
   await click(b,'+$10,000'); await b.waitForTimeout(900); await click(a,'+$10,000'); await a.waitForTimeout(900); await a.evaluate(()=>UI.open('clubOv')); await a.waitForTimeout(900);
   await click(a,'+$10,000'); await a.waitForTimeout(700); await click(a,'+$10,000'); await a.waitForTimeout(700); await click(a,'+$10,000'); await a.waitForTimeout(1200);
   console.log('lodge:', await a.evaluate(()=>JSON.stringify({lodge:UI._club().club.lodge,bank:UI._club().club.bank,coins:G.s.coins})));
