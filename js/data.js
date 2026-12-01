@@ -410,6 +410,11 @@ D.GEAR=[
 
 /* ---------- The weekend derby. Every Saturday and Sunday (US Eastern time) one Home waters fish is featured;
    the biggest one caught that weekend wins. Everyone who enters gets a little something. ---------- */
+/* Clubs and the Lodge. max = members per club; create = cost to start one; lodge = coins to build each level (level N: fish sell
+   N% higher and bites come N% sooner for every member); prizes = coins each scoring member of the top 3 clubs wins every week;
+   minPts = pounds a member must score that week to share the prize; fishCap = the most one fish can score. */
+D.CLUBS={max:20,create:5000,lodge:[50000,250000,1000000,5000000,25000000],prizes:[25000,12000,6000],minPts:100,fishCap:500};
+D.LODGE_NAMES=['Campsite','Fishing shack','Log cabin','Lake house','Grand lodge','Legendary lodge'];
 D.DERBY={tz:'America/New_York',
   rotation:['largemouth','rainbow','channel','crappie','smallmouth','reddrum','carp','brown','striper','bluegill','walleye','bluefish'],
   prizes:[20000,8000,2500], entry:25, hat:'hat_derby',

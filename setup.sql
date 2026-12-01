@@ -345,6 +345,58 @@ create index if not exists signups_ip on public.signups (ip, at);
 alter table public.players add column if not exists signup_ip text;
 alter table public.lines add column if not exists fight_min_at timestamptz; -- a crankbait/jerkbait fight can't be won faster than this
 
+-- ============ Clubs and the Lodge (Dec 2026) ============
+-- A club is up to 20 anglers. Members chip in coins to build the Lodge (small bonuses for everyone), score points with
+-- every catch for the weekly club race, and can chat (typed chat goes through oc_bad_text).
+create table if not exists public.clubs (
+  id bigserial primary key,
+  name text not null,
+  name_key text not null unique,
+  motto text not null default '',
+  open boolean not null default true,
+  lodge int not null default 0,
+  bank bigint not null default 0,
+  donated bigint not null default 0,
+  wins int not null default 0,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.club_members (
+  pid uuid primary key references public.players(pid) on delete cascade,
+  club bigint not null references public.clubs(id) on delete cascade,
+  role text not null default 'member',
+  joined_at timestamptz not null default now(),
+  donated bigint not null default 0
+);
+create index if not exists club_members_club on public.club_members (club);
+create table if not exists public.club_requests (
+  club bigint not null references public.clubs(id) on delete cascade,
+  pid uuid not null references public.players(pid) on delete cascade,
+  at timestamptz not null default now(),
+  primary key (club, pid)
+);
+create table if not exists public.club_chat (
+  id bigserial primary key,
+  club bigint not null references public.clubs(id) on delete cascade,
+  pid uuid,
+  name text,
+  kind text not null default 'say',
+  text text not null,
+  at timestamptz not null default now()
+);
+create index if not exists club_chat_club on public.club_chat (club, id desc);
+-- points per club, per player, per week (weeks run Monday to Sunday, US Eastern)
+create table if not exists public.club_scores (
+  week text not null,
+  club bigint not null references public.clubs(id) on delete cascade,
+  pid uuid not null references public.players(pid) on delete cascade,
+  pts numeric not null default 0,
+  primary key (week, club, pid)
+);
+create index if not exists club_scores_club on public.club_scores (club, week);
+create table if not exists public.club_weeks (week text primary key, results jsonb not null default '[]', awarded_at timestamptz not null default now());
+alter table public.players add column if not exists chat_muted boolean not null default false;
+alter table public.reports add column if not exists note text;
+
 -- Lock everything down. The website only gets the functions.
 do $$ declare t text; begin
   for t in select tablename from pg_tables where schemaname='public' loop
@@ -370,6 +422,7 @@ insert into spot_species (spot,species,w) values ('basslake','bluegill',5),('far
 insert into legend_presets (spot,name,species,tier,lb,bait,period,min_wait,min_line,clue,colors) values ('basslake','Old Bucketmouth','largemouth','findable',25,'minnow','dawn',60,30,'A bass as big as a bucket, seen rolling in the shallows at first light. Old-timers say it only takes a live minnow after a long, quiet wait.','{"b":"#2E4A24","d":"#1A2C14","bel":"#D8CC98","fin":"#24381C","spot":"#0C140A"}'::jsonb),('neuse','The Neuse Ghost','striper','findable',52,'sucker','dusk',120,60,'A pale striper as long as a canoe paddle, seen chasing shad up the Neuse at dusk. It only takes a whole sucker after a long wait.','{"b":"#A8B4C0","d":"#5E6874","bel":"#EEF2F5","fin":"#6E7884","spot":"#2A3038"}'::jsonb),('davidson','Old Pisgah','brown','findable',26,'fly','dusk',0,30,'A brown trout as long as your arm, living under the big boulder below the bridge. It rises once a day at dusk, and only to a dry fly that drifts perfectly.','{"b":"#B88A3A","d":"#6A4A1E","bel":"#F2DCA0","fin":"#8A6A2E","spot":"#3A1E10"}'::jsonb),('hatteras','Old Hatteras','reddrum','findable',94,'cut','dusk',180,60,'A bull red as old as the lighthouse, the size of the world record. It cruises the point at dusk and only takes cut bait that has soaked for three hours.','{"b":"#B8602A","d":"#7A3A16","bel":"#F0DCC0","fin":"#A0562A","spot":"#0A0A0A"}'::jsonb),('newriver','Old Bronzeback','smallmouth','findable',11.5,'crank','dawn',0,30,'The New River is older than the mountains around it, and so is this smallmouth. It only hits a crankbait worked just right at first light.','{"b":"#8A6A3A","d":"#4E3A1E","bel":"#E0CFA0","fin":"#6A5030","spot":"#2E2210"}'::jsonb),('farmpond','Mudbelly','channel','findable',60,'cut','night',120,60,'The farmer swears a catfish in the pond ate a duck. It only moves at night, when cut bait sits on the bottom for a couple of hours.','{"b":"#4A4036","d":"#2E2822","bel":"#C8B890","fin":"#3A3028","spot":"#1A1612"}'::jsonb),('lakefork','The Texas Hog','largemouth','findable',28,'sucker','dusk',90,30,'The biggest bass in Texas. It wants a big meal at dusk, nothing less than a whole sucker.','{"b":"#5A7A2E","d":"#36501C","bel":"#F0E8B0","fin":"#4A6626","spot":"#1E2C12"}'::jsonb),('harlemmeer','The Subway Carp','carp','findable',70,'cut','day',60,60,'A golden carp as long as a subway bench. Daytime only, and it ignores anything smaller than cut bait.','{"b":"#D8A030","d":"#9A6E18","bel":"#F8E8B0","fin":"#C08A20","spot":"#7A5410"}'::jsonb),('lochness','Nessie''s Shadow','eel','rare',60,'cut','night',240,60,'Something long and dark has lived in the loch for a very long time. Deep night, cut bait, and a wait of hours.','{"b":"#243A34","d":"#121E1A","bel":"#5A7A6E","fin":"#1A2C26","spot":"#0A1410"}'::jsonb),('superior','The Iron Sturgeon','lakesturgeon','rare',320,'sucker','night',600,150,'A gray sturgeon over 300 lb, spotted under the ice by a diver who never went back. Suckers, deep night, and a wait of ten hours.','{"b":"#5A6066","d":"#34393E","bel":"#B8BCC0","fin":"#484E54","spot":"#9AA0A6"}'::jsonb),('everglades','The Swamp King','muskie','rare',90,'mullet','dusk',300,150,'A monster muskie that escaped from an old aquarium and grew huge in the swamp. It hunts mullet at dusk and never bites early.','{"b":"#3E5A2A","d":"#243818","bel":"#C8D0A0","fin":"#6A4A20","spot":"#1A2A10"}'::jsonb),('okeechobee','Big Mama','largemouth','findable',24,'minnow','dawn',45,30,'The biggest bass in the Big O. Dawn, a live minnow, and a little patience.','{"b":"#4E6E30","d":"#2E4420","bel":"#E8E0A8","fin":"#3E5A28","spot":"#182410"}'::jsonb),('mississippi','Old Scar','bluecat','rare',180,'sucker','night',480,150,'A blue catfish with a scar from a barge propeller. It eats suckers in the dark after eight quiet hours.','{"b":"#4A5A6A","d":"#2C3844","bel":"#D0D8E0","fin":"#3A4854","spot":"#1A2430"}'::jsonb),('keysflats','The Silver Ghost','tarpon','rare',320,'mullet','dawn',300,150,'A tarpon so bright it hurts to look at. Dawn on the flats, live mullet, and a long wait.','{"b":"#D8E0E8","d":"#98A4B0","bel":"#FFFFFF","fin":"#B8C4D0","spot":"#F0F4F8"}'::jsonb),('gulfreefs','The Wreck Keeper','goliath','rare',800,'mullet','night',480,400,'A goliath grouper that owns a sunken shrimp boat. Night, live mullet, big-game line, and hours of patience.','{"b":"#6E5A3A","d":"#443622","bel":"#C8B890","fin":"#5A4A2E","spot":"#2A2214"}'::jsonb),('columbia','The River Dragon','whitesturgeon','rare',1300,'sucker','night',720,400,'A white sturgeon older than the dam. Night, suckers, twelve hours, and line that could tow a truck.','{"b":"#8A8A80","d":"#5A5A52","bel":"#E8E8E0","fin":"#6E6E66","spot":"#C8C8C0"}'::jsonb),('kenai','The Kenai King','chinook','rare',110,'cut','dawn',240,150,'A king salmon bigger than the world record. First light on the Kenai, cut bait, and a few hours.','{"b":"#B04840","d":"#742C28","bel":"#E8C8B0","fin":"#8A3A30","spot":"#4A1C18"}'::jsonb),('kona','The Kona Ghost','marlin','rare',2100,'lure','day',360,1000,'A pure-white blue marlin over 2,000 lb. It follows the lures at midday after a long troll and only the heaviest line holds it.','{"b":"#E8F0F4","d":"#B0C0CC","bel":"#FFFFFF","fin":"#C8D8E4","spot":"#D8E8F0"}'::jsonb),('openpacific','The Blue Emperor','bluefin','rare',1200,'lure','dawn',300,1000,'A bluefin tuna the size of a car. Dawn strikes only, after a five-hour troll.','{"b":"#1E3A6E","d":"#0E1E3E","bel":"#D8E4F0","fin":"#F0C040","spot":"#4A6AA0"}'::jsonb),('rionegro','The Arapaima Queen','arapaima','rare',600,'sucker','night',480,400,'A 600 lb arapaima that only shows up in the flooded forest at night. Live suckers and eight hours of jungle dark.','{"b":"#3A4A3E","d":"#1E2A22","bel":"#D84A3A","fin":"#2A3A2E","spot":"#E86A4A"}'::jsonb),('floodedforest','Grandfather Redtail','redtail','findable',160,'cut','night',240,150,'A redtail catfish older than the village. Night, cut bait, four hours.','{"b":"#3A3A3A","d":"#1E1E1E","bel":"#E8E0C8","fin":"#D83A2A","spot":"#2A2A2A"}'::jsonb),('victoria','Mputa the Giant','nileperch','rare',560,'sucker','dusk',360,400,'A Nile perch the fishermen named. It hunts at dusk after six hours, and only live bait will do.','{"b":"#7A8A90","d":"#4A585E","bel":"#E0E8EC","fin":"#5A6A70","spot":"#2A3438"}'::jsonb),('zambezi','The Striped Devil','tigerfish','findable',85,'cut','day',90,60,'A tigerfish with teeth like nails. It hits cut bait in full daylight.','{"b":"#D8C060","d":"#9A8838","bel":"#F8F0C0","fin":"#E05A2A","spot":"#2A2010"}'::jsonb),('ebro','El Monstruo','wels','rare',360,'sucker','night',600,400,'A wels catfish longer than the boat. Deep night, a live sucker, and ten hours of silence.','{"b":"#2E3A2A","d":"#182018","bel":"#C8C8A0","fin":"#242E20","spot":"#0C120A"}'::jsonb),('mongolia','The River Wolf','taimen','rare',280,'sucker','dusk',360,400,'A taimen the herders call the river wolf. Dusk, a live sucker, and six hours.','{"b":"#8A5A3A","d":"#563622","bel":"#E8D0B0","fin":"#D84A2A","spot":"#2A1A10"}'::jsonb),('thaipark','The Golden Buddha','siamesecarp','findable',340,'cut','day',240,150,'A giant carp with golden scales. Daytime, cut bait, four hours.','{"b":"#E0B030","d":"#A07818","bel":"#F8EAB0","fin":"#C89020","spot":"#7A5410"}'::jsonb),('biwa','The Biwa Record','largemouth','findable',26,'minnow','dawn',60,30,'A bass that would beat the world record. Dawn on Lake Biwa, a live minnow.','{"b":"#4E6E3A","d":"#2E4424","bel":"#E8E8C0","fin":"#3E5A30","spot":"#182410"}'::jsonb),('murray','The Old Man of the Murray','murraycod','rare',300,'sucker','night',480,400,'A Murray cod the size of a man. Night, live bait, eight hours under the red gums.','{"b":"#4A6A3A","d":"#2A4020","bel":"#E8E0A8","fin":"#3A5A2E","spot":"#D8C860"}'::jsonb),('gbr','The Reef Bull','gt','rare',210,'mullet','day',240,400,'A giant trevally that bullies sharks. Midday on the reef, live mullet, four hours.','{"b":"#C8D0D8","d":"#8A949E","bel":"#F8F8F8","fin":"#5A6470","spot":"#2A3038"}'::jsonb),('greenland','The Ice Queen','char','rare',45,'minnow','dawn',180,60,'An Arctic char with a belly like fire. Dawn under the ice edge, a live minnow, three hours.','{"b":"#4A5A6E","d":"#2A3644","bel":"#F05A2A","fin":"#F0E8E0","spot":"#F8D8C8"}'::jsonb),('mariana','Megalodon','megalodon','epic',62000,'deepbait','night',960,1000,'Sailors near Guam swear a shadow longer than their ship passed under them in the night. Whatever lives at the bottom of the Mariana Trench only rises for a deep-drop rig left down a very, very long time.','{"b":"#4A5C70","d":"#26323F","bel":"#EAEEF1","fin":"#36485A","spot":"#0C1218"}'::jsonb),('shannon','Old Ciaran','pike','rare',52,'sucker','dusk',300,60,'A pike as long as a man that has haunted the reeds of Lough Derg for fifty years. Locals say it only eats whole fish at dusk.','{"b":"#4A6A3A","d":"#2A3E20","bel":"#E0DCB0","fin":"#6A5A2A","spot":"#D8D490"}'::jsonb),('danube','The Danube Dragon','wels','rare',400,'sucker','night',600,400,'A wels catfish that has been pulling boats around since before the bridges were built. It feeds only in the dark, and it is patient.','{"b":"#3A3A2A","d":"#1E1E14","bel":"#C8C0A0","fin":"#2A2A1E","spot":"#14140C"}'::jsonb),('lofoten','The Skrei King','cod','rare',150,'squid','dawn',360,150,'The biggest cod in the Norwegian Sea comes to the Lofoten fjords to spawn. Fishermen see it at first light, nosing a squid on the bottom.','{"b":"#7A6A4A","d":"#4A3E26","bel":"#EEE8D8","fin":"#5A4E34","spot":"#3A3020"}'::jsonb),('baikal','Grandfather Taimen','taimen','rare',200,'sucker','dusk',480,400,'A red-finned taimen older than the village, cruising under the clear ice. Drop a whole sucker and wait until dusk.','{"b":"#8A3A2A","d":"#4A1A10","bel":"#E8C8B0","fin":"#C83A20","spot":"#2A0E08"}'::jsonb),('kaveri','The Golden King','mahseer','rare',130,'sucker','dawn',360,150,'A golden mahseer with scales as big as coins, guarding the deepest pool. It wakes at dawn, and only a big bait left a long time will tempt it.','{"b":"#E0A82A","d":"#9A6A12","bel":"#FFF0C0","fin":"#E06A2A","spot":"#6A4A0A"}'::jsonb),('tokyobay','The Edo Ghost','suzuki','findable',32,'minnow','night',120,60,'A silver sea bass as long as a sword, seen under the bridge lights at night. It only takes a live minnow left out a long time.','{"b":"#C8D0D8","d":"#6A7480","bel":"#F4F6F8","fin":"#8A949E","spot":"#3A424C"}'::jsonb),('congo','Mbenga','goliathtiger','rare',154,'cut','day',360,150,'The water monster of the Congo. Fishermen call it Mbenga and say it can bite a man in half. It strikes cut bait in daylight after a long wait.','{"b":"#A0A8A0","d":"#3A423A","bel":"#E8EDE8","fin":"#C83A2A","spot":"#1A201A"}'::jsonb),('nasser','The Pharaoh','nileperch','rare',420,'sucker','night',480,400,'A Nile perch big enough to swallow a goat, hunting the drowned temples under Lake Nasser after dark.','{"b":"#B8A060","d":"#6A5A2A","bel":"#F0E6C0","fin":"#8A7A3A","spot":"#3A2E10"}'::jsonb),('arcticdeep','The Leviathan','greenlandshark','mythic',3400,'deepbait','night',900,1000,'A Greenland shark over 3,000 lb, born before the first ship crossed the Atlantic. Night, a deep-drop rig, fifteen hours, and the heaviest line made.','{"b":"#3A3E48","d":"#1E2028","bel":"#8A8E98","fin":"#2E323C","spot":"#5A5E68"}'::jsonb),('rosssea','The Abyss King','toothfish','mythic',420,'deepbait','night',720,1000,'A giant toothfish from the deepest, coldest water on Earth. Polar night, a deep-drop rig, twelve hours.','{"b":"#2A2E3A","d":"#14161E","bel":"#9AA0B0","fin":"#1E222C","spot":"#6A7088"}'::jsonb),('lakeofthewoods','The Walleye Mayor','walleye','findable',26,'minnow','dusk',90,30,'The town says the biggest walleye in the lake runs the place. Dusk, a minnow, an hour and a half.','{"b":"#C8A848","d":"#8A7028","bel":"#F8F0D0","fin":"#A88838","spot":"#5A4818"}'::jsonb),('millelacs','Thunderjaw','muskie','rare',72,'sucker','dusk',360,150,'A muskie that broke every rod in the bait shop. Dusk, a sucker, six hours.','{"b":"#5A5A3A","d":"#363622","bel":"#E0DCB8","fin":"#6A4A28","spot":"#2A2A14"}'::jsonb),('winnebago','Grandmother Sturgeon','lakesturgeon','rare',280,'sucker','night',600,150,'The oldest sturgeon in Winnebago. Night, suckers, ten hours.','{"b":"#6A6E62","d":"#44483E","bel":"#D0D0C0","fin":"#565A50","spot":"#B8BAA8"}'::jsonb),('gulfofalaska','The Barn Door','halibut','rare',560,'deepbait','day',480,400,'A halibut as wide as a barn door. Daytime, a deep-drop rig, eight hours on the bottom.','{"b":"#4A4A3A","d":"#2A2A20","bel":"#F0F0E8","fin":"#3A3A2E","spot":"#6A6A58"}'::jsonb) on conflict (spot) do nothing;
 insert into config (k,v) values ('events','{"halloween":{"name":"Halloween","start":"2026-10-28T00:00:00-04:00","end":"2026-11-02T00:00:00-05:00"}}'::jsonb) on conflict (k) do update set v=excluded.v;
 insert into config (k,v) values ('derby','{"tz":"America/New_York","rotation":["largemouth","rainbow","channel","crappie","smallmouth","reddrum","carp","brown","striper","bluegill","walleye","bluefish"],"prizes":[20000,8000,2500],"entry":25,"hat":"hat_derby","special":{"d2026-10-31":{"sp":"ghostcarp","name":"Halloween Ghost Carp Derby"}},"tips":{"ghostcarp":"Ghost carp only show up for Halloween, in every freshwater spot in Home waters. They are night fish, so fish after dark (local time at the spot) with worms or cut bait, and let it soak: the longer the wait, the bigger the ghost.","largemouth":"Big bass hide near cover and feed hardest at dawn and dusk. Jerkbaits and crankbaits get fast strikes from good ones; a minnow left to soak for a long time is how the real giants get caught.","rainbow":"Davidson River and Big Bear Lake are loaded with rainbows. A dry fly drifted without drag is the most fun, and a minnow left out longer finds the big ones.","channel":"Channel cats love smelly bait. Put cut bait out, be patient, and the longer it soaks the bigger the cat. Night is great.","crappie":"Crappie bite best when the light is low. Jigs and minnows both work; they school up, so if you catch one, cast right back.","smallmouth":"Smallmouth love clear, rocky water: New River is the place. Jigs and jerkbaits fished well catch the biggest bronzebacks.","reddrum":"Cape Hatteras Point is red drum heaven, and it is free. Cut bait or live mullet, soak it long, and fish at dusk for a bull red.","carp":"Carp are slow and heavy. Cut bait or worms, then wait. The biggest ones come after a long soak.","brown":"Browns are sneaky and bite best in low light. Fish Davidson River at dusk with a dry fly or a minnow, and give it time.","striper":"Stripers roam Lake Lanier, the Neuse River and Cape Hatteras. Low light is best; suckers and cut bait catch the monsters.","bluegill":"Everyone can catch bluegill, so this one comes down to luck and patience. Worms get lots of bites, and minnows find the bigger bulls.","walleye":"Walleye live in the New River and bite best at dusk and at night. Jigs and jerkbaits fished well, or a minnow left to soak.","bluefish":"Bluefish crash bait in the surf at Cape Hatteras in daylight. Cut bait and jerkbaits both work; they are fast and they fight."}}'::jsonb) on conflict (k) do update set v=excluded.v;
+insert into config (k,v) values ('clubs','{"max":20,"create":5000,"lodge":[50000,250000,1000000,5000000,25000000],"prizes":[25000,12000,6000],"minPts":100,"fishCap":500}'::jsonb) on conflict (k) do update set v=excluded.v;
 update derbies d set species = (select v -> 'special' -> d.key ->> 'sp' from config where k = 'derby') where not awarded and (select v -> 'special' -> d.key ->> 'sp' from config where k = 'derby') is not null;
 update spots set app_min='1.2', app_fallback='basslake' where id='santeecooper';
 update spots set app_min='1.2', app_fallback='basslake' where id='toledobend';
@@ -694,7 +747,7 @@ begin
     'friends', fr, 'trades', tr, 'legendsHere', lg, 'blocked', oc_block_list(p.pid),
     'season', jsonb_build_object('key', season, 'endsAt', (date_trunc('month', now() at time zone 'UTC') + interval '1 month') at time zone 'UTC'),
     'newsId', (select max(id) from news),
-    'crew', oc_crew_json(p.pid),
+    'crew', oc_crew_json(p.pid), 'club', oc_club_mini(p.pid),
     'now', now());
   return oc_app_state(st);
 end $$;
@@ -790,6 +843,7 @@ begin
   small := (sp.method = 'troll' and boat_lvl < 5) or (sp.method = 'deep' and not rig);
   mult := (case when coalesce((p.gear ->> 'comfort')::boolean, false) then 0.75 else 1 end)
         * coalesce((pk ->> 'all')::numeric, (pk ->> sp.water)::numeric, (case when sp.region in ('arctic','southern') then (pk ->> 'polar')::numeric end), 1);
+  mult := mult * (1 - oc_lodge(p.pid) / 100.0); -- the club Lodge: bites 1% sooner per level
   crewed := host is not null or exists (select 1 from crews c where c.host = p.pid and c.status = 'aboard' and c.spot = p.spot);
   if crewed then mult := mult * 0.9; end if;
 end $$;
@@ -1123,6 +1177,7 @@ begin
     perform oc_news(ln.variant, p_pid, p.name || '#' || p.tag || ' caught a ' || ln.variant || ' ' || (select name from species where id = ln.species) || '!', jsonb_build_object('sp', ln.species, 'lb', ln.lb, 'variant', ln.variant, 'fish', f.id)); end if;
   res := jsonb_build_object('result', 'catch', 'fish', oc_fish_json(f), 'newSpecies', nsp, 'newBest', nbest, 'worldRecord', worldrec, 'minutes', round(mins), 'daily', dl, 'reward', reward, 'now', now());
   res := res || jsonb_build_object('derby', oc_derby_enter(p_pid, f));
+  perform oc_club_score(p, ln.lb);
   perform oc_rate_note(p_pid);
   if soak then res := res || jsonb_build_object('soakBonus', true); end if;
   return res;
@@ -1241,7 +1296,7 @@ begin
 end $$;
 
 create or replace function public.sell_fish(p_pid uuid, p_secret text, p_ids bigint[]) returns jsonb language plpgsql security definer set search_path = public as $$
-declare p public.players; total bigint := 0; n int := 0; f public.fish; v bigint; newcoins bigint;
+declare p public.players; total bigint := 0; n int := 0; f public.fish; v bigint; newcoins bigint; bonus bigint := 0;
 begin
   p := oc_auth(p_pid, p_secret);
   if p_ids is null or array_length(p_ids, 1) is null or array_length(p_ids, 1) > 500 then perform oc_fail('nothing to sell'); end if;
@@ -1255,8 +1310,10 @@ begin
     total := total + v; n := n + 1;
     delete from fish where id = f.id;
   end loop;
+  -- the club Lodge: fish sell for 1% more per level
+  bonus := floor(total * oc_lodge(p_pid) / 100.0); total := total + bonus;
   update players set coins = coins + total, stats = stats || jsonb_build_object('sold', coalesce((stats ->> 'sold')::int, 0) + n, 'earned', coalesce((stats ->> 'earned')::bigint, 0) + total) where pid = p_pid returning coins into newcoins;
-  return jsonb_build_object('coins', newcoins, 'sold', n, 'total', total, 'now', now());
+  return jsonb_build_object('coins', newcoins, 'sold', n, 'total', total, 'clubBonus', bonus, 'now', now());
 end $$;
 
 create or replace function public.buy(p_pid uuid, p_secret text, p_kind text, p_id text) returns jsonb language plpgsql security definer set search_path = public as $$
@@ -1739,7 +1796,7 @@ begin
     'best', (select coalesce(jsonb_agg(oc_fish_json(f) order by f.lb desc), '[]'::jsonb) from (select distinct on (species) * from fish where pid = p_pid and legend_id is null and not released order by species, lb desc) f),
     'legends', (select coalesce(jsonb_agg(oc_legend_json(l)), '[]'::jsonb) from legends l where l.owner_pid = p_pid),
     'pastLegends', (select coalesce(jsonb_agg(jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb)), '[]'::jsonb) from legends l where l.owner_pid is distinct from p_pid and l.history @> jsonb_build_array(jsonb_build_object('pid', p_pid))),
-    'badges', coalesce(p.prefs -> 'ach', '[]'::jsonb));
+    'badges', coalesce(p.prefs -> 'ach', '[]'::jsonb), 'club', oc_club_mini(p.pid) - 'role');
 end $$;
 
 create or replace function public.get_season() returns jsonb language plpgsql security definer set search_path = public as $$
@@ -1814,7 +1871,7 @@ begin
   return jsonb_build_object(
     'players', (select count(*) from players), 'online', (select count(*) from players where last_seen > now() - interval '10 minutes'),
     'fish', (select count(*) from fish), 'legendsCaught', (select count(*) from legends where owner_pid is not null),
-    'reports', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'at', r.at, 'reason', r.reason, 'reporter', (select name || '#' || tag from players where pid = r.reporter), 'target', (select name || '#' || tag from players where pid = r.target), 'targetPid', r.target) order by r.at desc), '[]'::jsonb) from reports r where not r.handled),
+    'reports', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'at', r.at, 'reason', r.reason, 'note', r.note, 'reporter', (select name || '#' || tag from players where pid = r.reporter), 'target', (select name || '#' || tag from players where pid = r.target), 'targetPid', r.target) order by r.at desc), '[]'::jsonb) from reports r where not r.handled),
     'suggestions', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'at', s.at, 'lake', s.lake, 'place', s.place, 'by', (select name || '#' || tag from players where pid = s.pid)) order by s.at desc), '[]'::jsonb) from suggestions s where s.status = 'pending'),
     'recent', (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name, 'tag', p.tag, 'coins', p.coins, 'catches', p.stats -> 'catches', 'hidden', p.hidden, 'noBoard', p.no_board, 'banned', p.banned, 'seen', p.last_seen, 'baits', to_jsonb(p.baits)) order by p.last_seen desc), '[]'::jsonb) from (select * from players order by last_seen desc limit 100) p));
 end $$;
@@ -1840,6 +1897,9 @@ begin
     when 'hide' then update players set hidden = (p_value = 'true') where pid = p_pid;
     when 'noboard' then update players set no_board = (p_value = 'true') where pid = p_pid;
     when 'ban' then update players set banned = (p_value = 'true') where pid = p_pid;
+      if p_value = 'true' then perform oc_club_remove(p_pid); delete from club_chat where pid = p_pid; end if;
+    when 'chatmute' then update players set chat_muted = (p_value = 'true') where pid = p_pid;
+      if p_value = 'true' then delete from club_chat where pid = p_pid; end if;
     when 'coins' then update players set coins = greatest(0, coins + p_value::bigint) where pid = p_pid;
     when 'takecoins' then
       if p_value::bigint < 0 then perform oc_fail('enter how much to take (a positive number)'); end if;
@@ -1919,8 +1979,354 @@ begin
   delete from reports where reporter = p.pid or target = p.pid;
   delete from suggestions where pid = p.pid;
   delete from trade_log where a = p.pid or b = p.pid;
+  perform oc_club_remove(p.pid);
   delete from players where pid = p.pid;
   return jsonb_build_object('ok', true);
+end $$;
+
+-- ============ clubs and the Lodge ============
+-- Is this text OK to show other players? Used for club names, mottos and chat. Blocks swearing and slurs (also spelled
+-- with numbers or spaced out), links, emails, phone numbers and asking for social media, so nobody shares contact details.
+create or replace function public.oc_bad_text(t text) returns boolean language plpgsql immutable as $$
+declare raw text := lower(coalesce(t, '')); norm text; w text; toks text[]; joined text[] := '{}'; run text := ''; x text;
+  anywhere text[] := array['fuck','fuk','fck','phuck','shit','sh1t','bitch','biatch','cunt','nigg','nigga','faggot','asshole','slut','whore','porn','nazi','hitler','penis','vagina','boob','retard','pedo','molest','nude','horny','jizz','dildo','blowjob','handjob','wank','bastard','douche','tranny','beaner','wetback','killyourself','killurself','killyoself','suicide','pussy','cocksuck','dickhead','motherf','jackass','dumbass','snapchat','instagram','discord','tiktok','whatsapp','telegram','facetime','phonenumber','myaddress','whereulive','wheredoyoulive','whereyoulive','howoldareyou','howoldru','howoldareu','sendpic'];
+  whole text[] := array['ass','asses','sex','sexy','sexual','rape','raped','rapist','fag','fags','dick','dicks','cock','cocks','tit','tits','titties','kkk','hoe','hoes','cum','anal','twat','prick','spic','chink','kike','dyke','coon','gook','kys','stfu','snap','insta','kik','hell0kitty','porno','thot','simp4','nudes','damnit0'];
+begin
+  if raw ~ '(https?:|www\.|\.com|\.net|\.org|\.gg|\.io|\.tv|\.me\M|\.ly\M|\.co\M)' then return true; end if;   -- links
+  if raw ~ '[a-z0-9._-]+@[a-z0-9-]+\.[a-z]' then return true; end if;                                          -- emails
+  if regexp_replace(raw, '[^0-9]', '', 'g') ~ '[0-9]{7,}' then return true; end if;                             -- phone numbers
+  -- letters swapped for numbers and signs (sh1t, @ss) are swapped back, but real numbers ("455 lb", "$25,000") are left alone
+  norm := '';
+  foreach w in array regexp_split_to_array(raw, '\s+') loop
+    w := regexp_replace(w, '^[^a-z0-9@$]+|[^a-z0-9]+$', '', 'g');
+    if w ~ '[a-z]' and w !~ '^[$]?[0-9][0-9,.]*(lb|lbs|oz|k|m|x|st|nd|rd|th|am|pm|ft|in|s)?$' then norm := norm || ' ' || translate(w, '013457@$!|+', 'oieastasiit'); end if;
+  end loop;
+  norm := regexp_replace(norm, '[^a-z ]', ' ', 'g');
+  toks := regexp_split_to_array(btrim(regexp_replace(norm, ' +', ' ', 'g')), ' ');
+  -- letters typed one at a time ("f u c k") are put back together
+  foreach w in array toks loop
+    if length(w) = 1 then run := run || w;
+    else if run <> '' then joined := joined || run; run := ''; end if; joined := joined || w; end if;
+  end loop;
+  if run <> '' then joined := joined || run; end if;
+  foreach w in array joined loop
+    w := regexp_replace(w, '(.)\1{2,}', '\1', 'g');                                                             -- fuuuuck -> fuck
+    if w = any(whole) then return true; end if;
+    foreach x in array anywhere loop if position(x in w) > 0 then return true; end if; end loop;
+  end loop;
+  -- two-word phrases with the space taken out
+  norm := replace(array_to_string(joined, ' '), ' ', '');
+  foreach x in array array['killyourself','killurself','phonenumber','myaddress','wheredoyoulive','whereulive','howoldareyou','howoldru','sendpic','sendnudes','addmeon','textme','callme','dmme','motherf'] loop
+    if position(x in norm) > 0 then return true; end if;
+  end loop;
+  return false;
+end $$;
+
+-- The club week: Monday 00:00 to Sunday 23:59, US Eastern (it ends when the weekend derby does).
+create or replace function public.oc_club_week(ts timestamptz) returns text language sql stable as $$
+  select 'w' || to_char(date_trunc('week', ts at time zone 'America/New_York'), 'YYYY-MM-DD');
+$$;
+create or replace function public.oc_club_cfg() returns jsonb language sql stable as $$
+  select coalesce((select v from config where k = 'clubs'), '{"max":20,"create":5000,"lodge":[50000,250000,1000000,5000000,25000000],"prizes":[25000,12000,6000],"minPts":100,"fishCap":500}'::jsonb) $$;
+-- Lodge level of the club a player is in (0 with no club). Each level: fish sell for 1% more and bites come 1% sooner.
+create or replace function public.oc_lodge(p_pid uuid) returns int language sql stable as $$
+  select coalesce((select c.lodge from club_members m join clubs c on c.id = m.club where m.pid = p_pid), 0) $$;
+create or replace function public.oc_club_say(p_club bigint, p_text text) returns void language plpgsql as $$
+begin
+  insert into club_chat (club, pid, name, kind, text) values (p_club, null, null, 'note', p_text);
+  delete from club_chat where club = p_club and id < (select min(id) from (select id from club_chat where club = p_club order by id desc limit 200) x);
+end $$;
+create or replace function public.oc_club_mini(p_pid uuid) returns jsonb language sql stable as $$
+  select (select jsonb_build_object('id', c.id, 'name', c.name, 'lodge', c.lodge, 'role', m.role) from club_members m join clubs c on c.id = m.club where m.pid = p_pid) $$;
+
+-- Every kept catch scores its weight in pounds for your club this week (capped per fish so one monster can't decide it).
+create or replace function public.oc_club_score(p public.players, p_lb numeric) returns void language plpgsql as $$
+declare cid bigint;
+begin
+  if p.no_board or p.hidden or p.banned then return; end if;
+  select club into cid from club_members where pid = p.pid;
+  if cid is null then return; end if;
+  insert into club_scores (week, club, pid, pts) values (oc_club_week(now()), cid, p.pid, least(p_lb, (oc_club_cfg() ->> 'fishCap')::numeric))
+    on conflict (week, club, pid) do update set pts = club_scores.pts + excluded.pts;
+end $$;
+
+-- Pays out every finished week: the top 3 clubs win coins for each member who scored enough that week and is still in the club.
+create or replace function public.oc_club_award() returns void language plpgsql as $$
+declare wk text; cur text := oc_club_week(now()); cfg jsonb := oc_club_cfg(); rec record; rk int; res jsonb; prize bigint; n int;
+begin
+  for wk in select distinct s.week from club_scores s where s.week < cur and not exists (select 1 from club_weeks w where w.week = s.week) order by 1 loop
+    begin insert into club_weeks (week) values (wk); exception when unique_violation then continue; end;
+    res := '[]'::jsonb; rk := 0;
+    for rec in select c.id, c.name, sum(s.pts) pts from club_scores s join clubs c on c.id = s.club where s.week = wk group by c.id, c.name order by sum(s.pts) desc, c.id limit 10 loop
+      rk := rk + 1; prize := coalesce((cfg -> 'prizes' ->> (rk - 1))::bigint, 0); n := 0;
+      if prize > 0 then
+        update players pl set coins = coins + prize from club_scores s join club_members m on m.pid = s.pid and m.club = s.club
+          where s.week = wk and s.club = rec.id and s.pts >= (cfg ->> 'minPts')::numeric and pl.pid = s.pid and not pl.banned;
+        get diagnostics n = row_count;
+        perform oc_club_say(rec.id, 'Your club finished #' || rk || ' last week! ' || n || ' member' || (case when n = 1 then '' else 's' end) || ' won $' || to_char(prize, 'FM999,999,999') || ' each.');
+      end if;
+      if rk = 1 then update clubs set wins = wins + 1 where id = rec.id; end if;
+      res := res || jsonb_build_object('rank', rk, 'id', rec.id, 'name', rec.name, 'pts', round(rec.pts), 'prize', prize, 'paid', n);
+    end loop;
+    update club_weeks set results = res where week = wk;
+    if rk > 0 then perform oc_news('club', null, (res -> 0 ->> 'name') || ' won the weekly club race with ' || to_char((res -> 0 ->> 'pts')::numeric, 'FM999,999,999') || ' lb of fish!', jsonb_build_object('club', res -> 0 -> 'id')); end if;
+  end loop;
+end $$;
+
+-- Taking someone out of their club (they left, were kicked, banned or deleted). The leader's job passes on; an empty club closes.
+create or replace function public.oc_club_remove(p_pid uuid) returns void language plpgsql as $$
+declare m public.club_members; heir uuid;
+begin
+  select * into m from club_members where pid = p_pid;
+  if m.pid is null then return; end if;
+  delete from club_members where pid = p_pid;
+  if not exists (select 1 from club_members where club = m.club) then delete from clubs where id = m.club; return; end if;
+  if m.role = 'leader' then
+    select pid into heir from club_members where club = m.club order by (role = 'officer') desc, joined_at limit 1;
+    update club_members set role = 'leader' where pid = heir;
+    perform oc_club_say(m.club, (select name from players where pid = heir) || ' is the new club leader.');
+  end if;
+end $$;
+
+create or replace function public.oc_club_json(p_club bigint, p_me uuid) returns jsonb language plpgsql stable as $$
+declare c public.clubs; cfg jsonb := oc_club_cfg(); wk text := oc_club_week(now()); myrole text; last public.club_weeks;
+begin
+  select * into c from clubs where id = p_club;
+  if c.id is null then return null; end if;
+  select role into myrole from club_members where pid = p_me and club = p_club;
+  select * into last from club_weeks order by week desc limit 1;
+  return jsonb_build_object('id', c.id, 'name', c.name, 'motto', c.motto, 'open', c.open, 'lodge', c.lodge, 'bank', c.bank, 'donated', c.donated, 'wins', c.wins, 'since', c.created_at,
+    'next', cfg -> 'lodge' -> c.lodge, 'role', myrole, 'max', cfg -> 'max',
+    'members', (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name, 'tag', p.tag, 'role', m.role, 'joined', m.joined_at, 'donated', m.donated,
+        'pts', coalesce((select round(s.pts) from club_scores s where s.week = wk and s.club = c.id and s.pid = m.pid), 0), 'online', p.last_seen > now() - interval '10 minutes')
+        order by (m.role = 'leader') desc, (m.role = 'officer') desc, p.name), '[]'::jsonb) from club_members m join players p on p.pid = m.pid where m.club = c.id),
+    'requests', case when myrole in ('leader', 'officer') then (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name, 'tag', p.tag, 'catches', p.stats -> 'catches', 'at', r.at) order by r.at), '[]'::jsonb)
+        from club_requests r join players p on p.pid = r.pid where r.club = c.id and not p.banned) else '[]'::jsonb end,
+    'pts', (select coalesce(round(sum(pts)), 0) from club_scores where week = wk and club = c.id),
+    'rank', (select count(*) + 1 from (select club, sum(pts) t from club_scores where week = wk group by club) x where x.t > (select coalesce(sum(pts), 0) from club_scores where week = wk and club = c.id)),
+    'chat', case when myrole is null then '[]'::jsonb else (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'pid', x.pid, 'name', x.name, 'kind', x.kind, 'text', x.text, 'at', x.at) order by x.id), '[]'::jsonb)
+        from (select * from club_chat h where h.club = c.id and (h.pid is null or not oc_blocked(p_me, h.pid)) order by h.id desc limit 80) x) end);
+end $$;
+
+-- The clubs page. In a club: your club, the weekly race and last week's winners. Not in one: clubs you can join.
+create or replace function public.get_club(p_pid uuid, p_secret text, p_q text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cid bigint; wk text := oc_club_week(now()); cfg jsonb := oc_club_cfg(); last public.club_weeks; q text := lower(btrim(coalesce(p_q, '')));
+begin
+  p := oc_auth(p_pid, p_secret);
+  perform oc_club_award();
+  select club into cid from club_members where pid = p_pid;
+  select * into last from club_weeks order by week desc limit 1;
+  return jsonb_build_object('club', oc_club_json(cid, p_pid), 'week', wk, 'cfg', cfg, 'muted', p.chat_muted,
+    'endsAt', (date_trunc('week', now() at time zone 'America/New_York') + interval '7 days') at time zone 'America/New_York',
+    'board', (select coalesce(jsonb_agg(x order by x.rank), '[]'::jsonb) from (
+        select row_number() over (order by sum(s.pts) desc, c.id) as rank, c.id, c.name, c.lodge, round(sum(s.pts)) pts, (select count(*) from club_members m where m.club = c.id) members
+        from club_scores s join clubs c on c.id = s.club where s.week = wk group by c.id, c.name, c.lodge order by sum(s.pts) desc, c.id limit 10) x),
+    'last', case when last.week is null then null else jsonb_build_object('week', last.week, 'results', last.results) end,
+    'requested', (select coalesce(jsonb_agg(r.club), '[]'::jsonb) from club_requests r where r.pid = p_pid),
+    'list', case when cid is not null and q = '' then '[]'::jsonb else (select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+        select c.id, c.name, c.motto, c.open, c.lodge, c.wins, (select count(*) from club_members m where m.club = c.id) members,
+               coalesce((select round(sum(pts)) from club_scores s where s.week = wk and s.club = c.id), 0) pts
+        from clubs c where q = '' or c.name_key like '%' || replace(q, ' ', '') || '%'
+        order by (select count(*) from club_members m where m.club = c.id) >= (cfg ->> 'max')::int, coalesce((select sum(pts) from club_scores s where s.week = wk and s.club = c.id), 0) desc, c.lodge desc, c.id limit 40) x) end,
+    'now', now());
+end $$;
+
+create or replace function public.club_create(p_pid uuid, p_secret text, p_name text, p_open boolean default true) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; nm text := btrim(regexp_replace(coalesce(p_name, ''), ' +', ' ', 'g')); cost bigint := (oc_club_cfg() ->> 'create')::bigint; cid bigint;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if exists (select 1 from club_members where pid = p_pid) then perform oc_fail('leave your club first'); end if;
+  if nm !~ '^[A-Za-z0-9][A-Za-z0-9 ]{1,18}[A-Za-z0-9]$' then perform oc_fail('club names are 3 to 20 letters, numbers and spaces'); end if;
+  if oc_bad_text(nm) then perform oc_fail('pick a different club name'); end if;
+  if exists (select 1 from clubs where name_key = lower(replace(nm, ' ', ''))) then perform oc_fail('that club name is taken'); end if;
+  if p.coins < cost then perform oc_fail('starting a club costs $' || to_char(cost, 'FM999,999,999')); end if;
+  update players set coins = coins - cost where pid = p_pid;
+  insert into clubs (name, name_key, open) values (nm, lower(replace(nm, ' ', '')), coalesce(p_open, true)) returning id into cid;
+  insert into club_members (pid, club, role) values (p_pid, cid, 'leader');
+  delete from club_requests where pid = p_pid;
+  perform oc_club_say(cid, p.name || ' started the club. Welcome to ' || nm || '!');
+  return jsonb_build_object('ok', true, 'coins', p.coins - cost, 'club', oc_club_json(cid, p_pid));
+end $$;
+
+create or replace function public.club_join(p_pid uuid, p_secret text, p_club bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; c public.clubs; n int; mx int := (oc_club_cfg() ->> 'max')::int;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if exists (select 1 from club_members where pid = p_pid) then perform oc_fail('leave your club first'); end if;
+  select * into c from clubs where id = p_club for update;
+  if c.id is null then perform oc_fail('no such club'); end if;
+  select count(*) into n from club_members where club = c.id;
+  if n >= mx then perform oc_fail('that club is full'); end if;
+  if not c.open then
+    if (select count(*) from club_requests where club = c.id) >= 30 then perform oc_fail('that club has too many requests waiting'); end if;
+    if (select count(*) from club_requests where pid = p_pid) >= 5 then perform oc_fail('you already asked 5 clubs'); end if;
+    insert into club_requests (club, pid) values (c.id, p_pid) on conflict do nothing;
+    return jsonb_build_object('ok', true, 'requested', true);
+  end if;
+  insert into club_members (pid, club) values (p_pid, c.id);
+  delete from club_requests where pid = p_pid;
+  perform oc_club_say(c.id, p.name || ' joined the club.');
+  return jsonb_build_object('ok', true, 'club', oc_club_json(c.id, p_pid));
+end $$;
+
+-- A leader or officer answers someone who asked to join.
+create or replace function public.club_respond(p_pid uuid, p_secret text, p_target uuid, p_accept boolean) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; mx int := (oc_club_cfg() ->> 'max')::int;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  if m.pid is null or m.role not in ('leader', 'officer') then perform oc_fail('only the leader and officers can do that'); end if;
+  perform 1 from clubs where id = m.club for update;
+  if not exists (select 1 from club_requests where club = m.club and pid = p_target) then perform oc_fail('that request is gone'); end if;
+  if p_accept then
+    if exists (select 1 from club_members where pid = p_target) then delete from club_requests where pid = p_target; perform oc_fail('they joined another club'); end if;
+    if (select count(*) from club_members where club = m.club) >= mx then perform oc_fail('the club is full'); end if;
+    insert into club_members (pid, club) values (p_target, m.club);
+    delete from club_requests where pid = p_target;
+    perform oc_club_say(m.club, (select name from players where pid = p_target) || ' joined the club.');
+  else
+    delete from club_requests where club = m.club and pid = p_target;
+  end if;
+  return jsonb_build_object('ok', true, 'club', oc_club_json(m.club, p_pid));
+end $$;
+
+create or replace function public.club_leave(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cid bigint;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select club into cid from club_members where pid = p_pid;
+  if cid is null then perform oc_fail('you are not in a club'); end if;
+  perform 1 from clubs where id = cid for update;
+  perform oc_club_remove(p_pid);
+  if exists (select 1 from clubs where id = cid) then perform oc_club_say(cid, p.name || ' left the club.'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.club_kick(p_pid uuid, p_secret text, p_target uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; t public.club_members;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  select * into t from club_members where pid = p_target;
+  if m.pid is null or t.pid is null or t.club <> m.club or p_target = p_pid then perform oc_fail('they are not in your club'); end if;
+  if not (m.role = 'leader' or (m.role = 'officer' and t.role = 'member')) then perform oc_fail('you cannot remove them'); end if;
+  perform oc_club_remove(p_target);
+  perform oc_club_say(m.club, (select name from players where pid = p_target) || ' was removed from the club.');
+  return jsonb_build_object('ok', true, 'club', oc_club_json(m.club, p_pid));
+end $$;
+
+-- The leader makes someone an officer, a member again, or the new leader.
+create or replace function public.club_role(p_pid uuid, p_secret text, p_target uuid, p_role text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; t public.club_members;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  select * into t from club_members where pid = p_target;
+  if m.pid is null or m.role <> 'leader' then perform oc_fail('only the leader can do that'); end if;
+  if t.pid is null or t.club <> m.club or p_target = p_pid then perform oc_fail('they are not in your club'); end if;
+  if p_role not in ('leader', 'officer', 'member') then perform oc_fail('bad role'); end if;
+  update club_members set role = p_role where pid = p_target;
+  if p_role = 'leader' then update club_members set role = 'officer' where pid = p_pid;
+    perform oc_club_say(m.club, (select name from players where pid = p_target) || ' is the new club leader.'); end if;
+  return jsonb_build_object('ok', true, 'club', oc_club_json(m.club, p_pid));
+end $$;
+
+create or replace function public.club_set(p_pid uuid, p_secret text, p_open boolean, p_motto text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; mo text := btrim(coalesce(p_motto, ''));
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  if m.pid is null or m.role <> 'leader' then perform oc_fail('only the leader can do that'); end if;
+  if length(mo) > 60 then perform oc_fail('keep the motto under 60 letters'); end if;
+  if mo <> '' and (p.chat_muted or oc_bad_text(mo)) then perform oc_fail('pick a different motto'); end if;
+  update clubs set open = coalesce(p_open, open), motto = mo where id = m.club;
+  return jsonb_build_object('ok', true, 'club', oc_club_json(m.club, p_pid));
+end $$;
+
+-- Chip in coins to build the Lodge. Coins put in can never be taken back out.
+create or replace function public.club_donate(p_pid uuid, p_secret text, p_amount bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; c public.clubs; cfg jsonb := oc_club_cfg(); cost bigint; amt bigint := p_amount; up boolean := false;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select c2.* into c from club_members m join clubs c2 on c2.id = m.club where m.pid = p_pid for update of c2;
+  if c.id is null then perform oc_fail('you are not in a club'); end if;
+  cost := (cfg -> 'lodge' ->> c.lodge)::bigint;
+  if cost is null then perform oc_fail('the Lodge is fully built'); end if;
+  if amt is null or amt < 100 then perform oc_fail('chip in at least $100'); end if;
+  amt := least(amt, cost - c.bank);
+  if p.coins < amt then perform oc_fail('not enough coins'); end if;
+  update players set coins = coins - amt where pid = p_pid;
+  update club_members set donated = donated + amt where pid = p_pid;
+  c.bank := c.bank + amt;
+  if c.bank >= cost then c.bank := 0; c.lodge := c.lodge + 1; up := true; end if;
+  update clubs set bank = c.bank, lodge = c.lodge, donated = donated + amt where id = c.id;
+  perform oc_club_say(c.id, p.name || ' chipped in $' || to_char(amt, 'FM999,999,999,999') || ' for the Lodge.');
+  if up then
+    perform oc_club_say(c.id, 'The Lodge is now level ' || c.lodge || '! Everyone in the club sells fish for ' || c.lodge || '% more and gets bites ' || c.lodge || '% sooner.');
+    perform oc_news('club', null, c.name || ' built their Lodge up to level ' || c.lodge || '!', jsonb_build_object('club', c.id));
+  end if;
+  return jsonb_build_object('ok', true, 'coins', p.coins - amt, 'gave', amt, 'levelUp', up, 'club', oc_club_json(c.id, p_pid));
+end $$;
+
+-- Club chat. Typed messages go through the filter; you can send one every 2 seconds and 12 a minute.
+create or replace function public.club_chat_send(p_pid uuid, p_secret text, p_text text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cid bigint; tx text := btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'));
+begin
+  p := oc_auth(p_pid, p_secret);
+  select club into cid from club_members where pid = p_pid;
+  if cid is null then perform oc_fail('you are not in a club'); end if;
+  if p.chat_muted then perform oc_fail('you are muted in chat'); end if;
+  if length(tx) < 1 or length(tx) > 140 then perform oc_fail('messages are 1 to 140 letters'); end if;
+  if exists (select 1 from club_chat where pid = p_pid and at > now() - interval '2 seconds') or (select count(*) from club_chat where pid = p_pid and at > now() - interval '1 minute') >= 12 then perform oc_fail('slow down a little'); end if;
+  if oc_bad_text(tx) then perform oc_fail('that message is not allowed. No swearing, links, or sharing phone numbers or social media.'); end if;
+  insert into club_chat (club, pid, name, text) values (cid, p_pid, p.name, tx);
+  delete from club_chat where club = cid and id < (select min(id) from (select id from club_chat where club = cid order by id desc limit 200) x);
+  return jsonb_build_object('ok', true, 'club', oc_club_json(cid, p_pid));
+end $$;
+
+-- Take a message down: your own, or anyone's if you are the leader or an officer.
+create or replace function public.club_chat_delete(p_pid uuid, p_secret text, p_id bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; h public.club_chat;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  select * into h from club_chat where id = p_id;
+  if m.pid is null or h.id is null or h.club <> m.club or h.kind <> 'say' then perform oc_fail('that message is gone'); end if;
+  if h.pid is distinct from p_pid and m.role not in ('leader', 'officer') then perform oc_fail('only the leader and officers can do that'); end if;
+  delete from club_chat where id = p_id;
+  return jsonb_build_object('ok', true, 'club', oc_club_json(m.club, p_pid));
+end $$;
+
+-- Report a chat message. The words are saved with the report so the admin can see exactly what was said.
+create or replace function public.club_chat_report(p_pid uuid, p_secret text, p_id bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; h public.club_chat;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  select * into h from club_chat where id = p_id;
+  if m.pid is null or h.id is null or h.club <> m.club or h.pid is null or h.pid = p_pid then perform oc_fail('that message is gone'); end if;
+  if (select count(*) from reports where reporter = p_pid and at > now() - interval '1 day') >= 10 then perform oc_fail('too many reports today'); end if;
+  insert into reports (reporter, target, reason, note) values (p_pid, h.pid, 'chat', h.text);
+  -- three different members reporting the same message takes it down right away
+  if (select count(distinct reporter) from reports where reason = 'chat' and target = h.pid and note = h.text and at > now() - interval '1 day') >= 3 then delete from club_chat where id = p_id; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Admin: every club, or one club's chat; close a club or rename it.
+create or replace function public.admin_clubs(p_key text, p_club bigint default null, p_action text default null, p_value text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform oc_admin(p_key);
+  if p_club is not null and p_action = 'delete' then delete from clubs where id = p_club; return jsonb_build_object('ok', true); end if;
+  if p_club is not null and p_action = 'rename' then
+    update clubs set name = btrim(p_value), name_key = lower(replace(btrim(p_value), ' ', '')) where id = p_club; return jsonb_build_object('ok', true); end if;
+  if p_club is not null and p_action = 'delmsg' then delete from club_chat where id = p_value::bigint and club = p_club; end if;
+  if p_club is not null then
+    return jsonb_build_object('club', (select to_jsonb(c) from clubs c where c.id = p_club),
+      'members', (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name || '#' || p.tag, 'role', m.role, 'muted', p.chat_muted) order by m.joined_at), '[]'::jsonb) from club_members m join players p on p.pid = m.pid where m.club = p_club),
+      'chat', (select coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'pid', h.pid, 'name', h.name, 'kind', h.kind, 'text', h.text, 'at', h.at) order by h.id desc), '[]'::jsonb) from club_chat h where h.club = p_club));
+  end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'motto', c.motto, 'lodge', c.lodge, 'open', c.open, 'members', (select count(*) from club_members m where m.club = c.id),
+      'msgs', (select count(*) from club_chat h where h.club = c.id and h.kind = 'say'), 'lastMsg', (select max(at) from club_chat h where h.club = c.id and h.kind = 'say')) order by c.id desc), '[]'::jsonb) from clubs c);
 end $$;
 
 -- ============ permissions ============

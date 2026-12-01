@@ -730,5 +730,90 @@ console.log('big update: topwater and new lures, new spots, the Dilbar superyach
   ok(rpc('buy',[R.pid,R.secret,'gear','devboat']).error==='that boat is not for sale','the Dev Flagship is still not for sale');
 }
 
+console.log('clubs and the Lodge');
+{
+  const K='oc-admin-testkey';
+  const mk=(n,coins)=>{ const P={pid:uuid(),secret:'c'.repeat(10)+uuid().replace(/-/g,'').slice(0,20)}; rpc('login',[P.pid,P.secret,n]); sql(`update players set coins=${coins||0}, lure_check_at=100000 where pid='${P.pid}'`); return P; };
+  const coins=P=>+sql(`select coins from players where pid='${P.pid}'`);
+  const A=mk('ClubLead',400000), B=mk('ClubMate',100000), C=mk('ClubThree',1000), X=mk('Outsider',50000);
+  ok(rpc('club_create',[X.pid,X.secret,'Sh1t Fishers',true]).error==='pick a different club name','club names go through the filter');
+  ok(/3 to 20/.test(rpc('club_create',[X.pid,X.secret,'ab',true]).error),'club names are 3 to 20 letters');
+  ok(/costs/.test(rpc('club_create',[C.pid,C.secret,'Broke Club',true]).error),'starting a club costs $5,000');
+  let r=rpc('club_create',[A.pid,A.secret,'Bass  Bandits',true]); ok(r.ok&&r.club.name==='Bass Bandits'&&r.club.role==='leader'&&coins(A)===395000,'start a club: $5,000, you are the leader');
+  const cid=r.club.id;
+  ok(rpc('club_create',[X.pid,X.secret,'bassbandits',true]).error==='that club name is taken','no two clubs with the same name');
+  ok(rpc('club_create',[A.pid,A.secret,'Second Club',true]).error==='leave your club first','one club at a time');
+  r=rpc('club_join',[B.pid,B.secret,cid]); ok(r.ok&&r.club.members.length===2,'join an open club');
+  ok(rpc('get_state',[B.pid,B.secret]).club.name==='Bass Bandits','your club shows in your game state');
+  ok(rpc('get_profile',[B.pid]).club.name==='Bass Bandits','and on your profile');
+  // closed club: ask, leader accepts
+  rpc('club_set',[A.pid,A.secret,false,'Big fish only']);
+  r=rpc('club_join',[C.pid,C.secret,cid]); ok(r.requested===true&&+sql(`select count(*) from club_members where pid='${C.pid}'`)===0,'a closed club takes a request');
+  ok(rpc('club_respond',[B.pid,B.secret,C.pid,true]).error==='only the leader and officers can do that','members cannot accept requests');
+  r=rpc('get_club',[A.pid,A.secret]); ok(r.club.requests.length===1&&r.club.motto==='Big fish only','the leader sees the request and the motto');
+  r=rpc('club_respond',[A.pid,A.secret,C.pid,true]); ok(r.club.members.length===3,'the leader lets them in');
+  ok(rpc('club_set',[A.pid,A.secret,true,'add me on snap']).error==='pick a different motto','mottos go through the filter');
+  // the Lodge
+  ok(rpc('club_donate',[B.pid,B.secret,50]).error==='chip in at least $100','smallest gift is $100');
+  r=rpc('club_donate',[B.pid,B.secret,20000]); ok(r.ok&&r.club.bank===20000&&r.club.lodge===0&&coins(B)===80000,'chip in $20,000');
+  r=rpc('club_donate',[A.pid,A.secret,100000]); ok(r.levelUp&&r.gave===30000&&r.club.lodge===1&&r.club.bank===0&&coins(A)===365000,'the Lodge levels up and only takes what it needs');
+  ok(+sql(`select oc_lodge('${C.pid}')`)===1&&+sql(`select oc_lodge('${X.pid}')`)===0,'Lodge level 1 for members, 0 for everyone else');
+  // sell bonus: +1%
+  sql(`insert into fish (pid,species,lb,inches,bait,spot,period,caught_by) values ('${C.pid}','largemouth',5,20,'worm','basslake','day','${C.pid}'), ('${X.pid}','largemouth',5,20,'worm','basslake','day','${X.pid}')`);
+  const fv=+sql(`select oc_fish_value('largemouth',5,null)`);
+  r=rpc('sell_fish',[C.pid,C.secret,[+sql(`select id from fish where pid='${C.pid}'`)]]); ok(r.total===fv+Math.floor(fv/100)&&r.clubBonus===Math.floor(fv/100),'club members sell fish for 1% more at Lodge level 1');
+  r=rpc('sell_fish',[X.pid,X.secret,[+sql(`select id from fish where pid='${X.pid}'`)]]); ok(r.total===fv&&r.clubBonus===0,'no bonus without a club');
+  // bites sooner
+  ok(sql(`select round((oc_access(p, s)).mult, 4) from players p, spots s where p.pid='${C.pid}' and s.id='basslake'`)==='0.9900'&&sql(`select round((oc_access(p, s)).mult, 4) from players p, spots s where p.pid='${X.pid}' and s.id='basslake'`)==='1.0000','bites come 1% sooner at Lodge level 1');
+  sql(`update clubs set lodge=5 where id=${cid}`); ok(rpc('club_donate',[A.pid,A.secret,1000]).error==='the Lodge is fully built','level 5 is the top'); sql(`update clubs set lodge=1 where id=${cid}`);
+  // weekly points from a catch
+  sql(`update players set spot='basslake' where pid='${B.pid}'`); rpc('cast_line',[B.pid,B.secret,0,'worm']);
+  sql(`update lines set bite_at=now()-interval '1 second', species='largemouth', lb=6.5, snap=false, legend_roll=0.99 where pid='${B.pid}'`);
+  ok(rpc('reel_line',[B.pid,B.secret,0]).result==='catch','a member catches a fish');
+  r=rpc('get_club',[B.pid,B.secret]); ok(r.club.pts===7&&r.club.rank===1&&r.board[0].name==='Bass Bandits'&&r.club.members.find(m=>m.name==='ClubMate').pts===7,'it scores its weight for the club this week');
+  // chat
+  r=rpc('club_chat_send',[B.pid,B.secret,'nice 455 lb marlin!']); ok(r.ok&&r.club.chat.some(m=>m.text==='nice 455 lb marlin!'&&m.name==='ClubMate'),'chat works');
+  ok(rpc('club_chat_send',[B.pid,B.secret,'second']).error==='slow down a little','one message every 2 seconds');
+  ok(/not allowed/.test(rpc('club_chat_send',[C.pid,C.secret,'you are a b1tch']).error),'swearing is blocked');
+  ok(/not allowed/.test(rpc('club_chat_send',[C.pid,C.secret,'add me on snapchat']).error),'asking for social media is blocked');
+  ok(/not allowed/.test(rpc('club_chat_send',[C.pid,C.secret,'call 555-123-4567']).error),'phone numbers are blocked');
+  ok(rpc('club_chat_send',[X.pid,X.secret,'hi']).error==='you are not in a club','outsiders cannot chat');
+  ok(rpc('get_club',[X.pid,X.secret]).club===null&&rpc('get_club',[X.pid,X.secret]).list.some(c=>c.name==='Bass Bandits'),'outsiders see the list of clubs but no chat');
+  const mid=+sql(`select id from club_chat where pid='${B.pid}' order by id desc limit 1`);
+  ok(rpc('club_chat_report',[C.pid,C.secret,mid]).ok&&sql(`select reason||':'||note from reports where reporter='${C.pid}'`)==='chat:nice 455 lb marlin!','reporting a message saves what was said');
+  ok(rpc('admin_overview',[K]).reports.some(x=>x.note==='nice 455 lb marlin!'),'the admin sees the reported words');
+  ok(rpc('club_chat_delete',[C.pid,C.secret,mid]).error==='only the leader and officers can do that','members cannot delete other people\'s messages');
+  ok(rpc('club_chat_delete',[A.pid,A.secret,mid]).ok&&+sql(`select count(*) from club_chat where id=${mid}`)===0,'the leader can');
+  // blocking hides their chat
+  sql(`update club_chat set at=now()-interval '10 seconds' where club=${cid}`); rpc('club_chat_send',[B.pid,B.secret,'hello club']);
+  rpc('block_player',[C.pid,C.secret,B.pid,true]); ok(!rpc('get_club',[C.pid,C.secret]).club.chat.some(m=>m.text==='hello club'),'you do not see chat from someone you blocked'); rpc('block_player',[C.pid,C.secret,B.pid,false]);
+  // admin mute
+  rpc('admin_player',[K,B.pid,'chatmute','true']); sql(`update club_chat set at=now()-interval '10 seconds' where club=${cid}`);
+  ok(rpc('club_chat_send',[B.pid,B.secret,'still here']).error==='you are muted in chat'&&+sql(`select count(*) from club_chat where pid='${B.pid}'`)===0,'admin chat mute stops them and clears their messages');
+  rpc('admin_player',[K,B.pid,'chatmute','false']);
+  ok(rpc('admin_clubs',[K]).some(c=>c.name==='Bass Bandits'&&c.members===3)&&rpc('admin_clubs',[K,cid]).members.length===3,'admin can list clubs and open one');
+  // roles and kicking
+  ok(rpc('club_kick',[B.pid,B.secret,C.pid]).error==='you cannot remove them','members cannot kick');
+  rpc('club_role',[A.pid,A.secret,B.pid,'officer']); ok(rpc('club_kick',[B.pid,B.secret,A.pid]).error==='you cannot remove them','officers cannot kick the leader');
+  r=rpc('club_kick',[B.pid,B.secret,C.pid]); ok(r.ok&&r.club.members.length===2,'officers can kick members');
+  // full club
+  sql(`insert into players (pid,secret,name,tag) select gen_random_uuid(), repeat('z',30), 'Fill'||g, lpad((7000+g)::text,4,'0') from generate_series(1,18) g; insert into club_members (pid, club) select pid, ${cid} from players where name like 'Fill%'`);
+  ok(rpc('club_join',[C.pid,C.secret,cid]).error==='that club is full','clubs hold 20');
+  sql(`delete from players where name like 'Fill%'`);
+  // weekly prizes: last week's scores get paid
+  const lw=sql(`select oc_club_week(now()-interval '7 days')`);
+  r=rpc('club_create',[X.pid,X.secret,'Trout Troop',true]); const cid2=r.club.id;
+  sql(`insert into club_scores (week,club,pid,pts) values ('${lw}',${cid},'${A.pid}',900),('${lw}',${cid},'${B.pid}',40),('${lw}',${cid2},'${X.pid}',300)`);
+  const a0=coins(A), b0=coins(B), x0=coins(X);
+  r=rpc('get_club',[A.pid,A.secret]);
+  ok(coins(A)===a0+25000&&coins(B)===b0&&coins(X)===x0+12000,'1st club: $25,000 each for members who scored 100+; 2nd club: $12,000');
+  ok(r.last.results[0].name==='Bass Bandits'&&r.last.results[0].paid===1&&+sql(`select wins from clubs where id=${cid}`)===1,'last week\'s winners are shown and the win is counted');
+  rpc('get_club',[A.pid,A.secret]); ok(coins(A)===a0+25000,'prizes are paid once');
+  // leaving: leadership passes on, an empty club closes
+  ok(rpc('club_leave',[A.pid,A.secret]).ok&&sql(`select role from club_members where pid='${B.pid}'`)==='leader','when the leader leaves, an officer takes over');
+  ok(rpc('club_leave',[B.pid,B.secret]).ok&&+sql(`select count(*) from clubs where id=${cid}`)===0,'the last one out closes the club');
+  ok(rpc('delete_account',[X.pid,X.secret,'DELETE']).ok&&+sql(`select count(*) from clubs where id=${cid2}`)===0,'deleting your account takes you out of your club');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);

@@ -303,7 +303,7 @@ begin
     'friends', fr, 'trades', tr, 'legendsHere', lg, 'blocked', oc_block_list(p.pid),
     'season', jsonb_build_object('key', season, 'endsAt', (date_trunc('month', now() at time zone 'UTC') + interval '1 month') at time zone 'UTC'),
     'newsId', (select max(id) from news),
-    'crew', oc_crew_json(p.pid),
+    'crew', oc_crew_json(p.pid), 'club', oc_club_mini(p.pid),
     'now', now());
   return oc_app_state(st);
 end $$;
@@ -399,6 +399,7 @@ begin
   small := (sp.method = 'troll' and boat_lvl < 5) or (sp.method = 'deep' and not rig);
   mult := (case when coalesce((p.gear ->> 'comfort')::boolean, false) then 0.75 else 1 end)
         * coalesce((pk ->> 'all')::numeric, (pk ->> sp.water)::numeric, (case when sp.region in ('arctic','southern') then (pk ->> 'polar')::numeric end), 1);
+  mult := mult * (1 - oc_lodge(p.pid) / 100.0); -- the club Lodge: bites 1% sooner per level
   crewed := host is not null or exists (select 1 from crews c where c.host = p.pid and c.status = 'aboard' and c.spot = p.spot);
   if crewed then mult := mult * 0.9; end if;
 end $$;
@@ -732,6 +733,7 @@ begin
     perform oc_news(ln.variant, p_pid, p.name || '#' || p.tag || ' caught a ' || ln.variant || ' ' || (select name from species where id = ln.species) || '!', jsonb_build_object('sp', ln.species, 'lb', ln.lb, 'variant', ln.variant, 'fish', f.id)); end if;
   res := jsonb_build_object('result', 'catch', 'fish', oc_fish_json(f), 'newSpecies', nsp, 'newBest', nbest, 'worldRecord', worldrec, 'minutes', round(mins), 'daily', dl, 'reward', reward, 'now', now());
   res := res || jsonb_build_object('derby', oc_derby_enter(p_pid, f));
+  perform oc_club_score(p, ln.lb);
   perform oc_rate_note(p_pid);
   if soak then res := res || jsonb_build_object('soakBonus', true); end if;
   return res;
@@ -850,7 +852,7 @@ begin
 end $$;
 
 create or replace function public.sell_fish(p_pid uuid, p_secret text, p_ids bigint[]) returns jsonb language plpgsql security definer set search_path = public as $$
-declare p public.players; total bigint := 0; n int := 0; f public.fish; v bigint; newcoins bigint;
+declare p public.players; total bigint := 0; n int := 0; f public.fish; v bigint; newcoins bigint; bonus bigint := 0;
 begin
   p := oc_auth(p_pid, p_secret);
   if p_ids is null or array_length(p_ids, 1) is null or array_length(p_ids, 1) > 500 then perform oc_fail('nothing to sell'); end if;
@@ -864,8 +866,10 @@ begin
     total := total + v; n := n + 1;
     delete from fish where id = f.id;
   end loop;
+  -- the club Lodge: fish sell for 1% more per level
+  bonus := floor(total * oc_lodge(p_pid) / 100.0); total := total + bonus;
   update players set coins = coins + total, stats = stats || jsonb_build_object('sold', coalesce((stats ->> 'sold')::int, 0) + n, 'earned', coalesce((stats ->> 'earned')::bigint, 0) + total) where pid = p_pid returning coins into newcoins;
-  return jsonb_build_object('coins', newcoins, 'sold', n, 'total', total, 'now', now());
+  return jsonb_build_object('coins', newcoins, 'sold', n, 'total', total, 'clubBonus', bonus, 'now', now());
 end $$;
 
 create or replace function public.buy(p_pid uuid, p_secret text, p_kind text, p_id text) returns jsonb language plpgsql security definer set search_path = public as $$
@@ -1348,7 +1352,7 @@ begin
     'best', (select coalesce(jsonb_agg(oc_fish_json(f) order by f.lb desc), '[]'::jsonb) from (select distinct on (species) * from fish where pid = p_pid and legend_id is null and not released order by species, lb desc) f),
     'legends', (select coalesce(jsonb_agg(oc_legend_json(l)), '[]'::jsonb) from legends l where l.owner_pid = p_pid),
     'pastLegends', (select coalesce(jsonb_agg(jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb)), '[]'::jsonb) from legends l where l.owner_pid is distinct from p_pid and l.history @> jsonb_build_array(jsonb_build_object('pid', p_pid))),
-    'badges', coalesce(p.prefs -> 'ach', '[]'::jsonb));
+    'badges', coalesce(p.prefs -> 'ach', '[]'::jsonb), 'club', oc_club_mini(p.pid) - 'role');
 end $$;
 
 create or replace function public.get_season() returns jsonb language plpgsql security definer set search_path = public as $$
@@ -1423,7 +1427,7 @@ begin
   return jsonb_build_object(
     'players', (select count(*) from players), 'online', (select count(*) from players where last_seen > now() - interval '10 minutes'),
     'fish', (select count(*) from fish), 'legendsCaught', (select count(*) from legends where owner_pid is not null),
-    'reports', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'at', r.at, 'reason', r.reason, 'reporter', (select name || '#' || tag from players where pid = r.reporter), 'target', (select name || '#' || tag from players where pid = r.target), 'targetPid', r.target) order by r.at desc), '[]'::jsonb) from reports r where not r.handled),
+    'reports', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'at', r.at, 'reason', r.reason, 'note', r.note, 'reporter', (select name || '#' || tag from players where pid = r.reporter), 'target', (select name || '#' || tag from players where pid = r.target), 'targetPid', r.target) order by r.at desc), '[]'::jsonb) from reports r where not r.handled),
     'suggestions', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'at', s.at, 'lake', s.lake, 'place', s.place, 'by', (select name || '#' || tag from players where pid = s.pid)) order by s.at desc), '[]'::jsonb) from suggestions s where s.status = 'pending'),
     'recent', (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name, 'tag', p.tag, 'coins', p.coins, 'catches', p.stats -> 'catches', 'hidden', p.hidden, 'noBoard', p.no_board, 'banned', p.banned, 'seen', p.last_seen, 'baits', to_jsonb(p.baits)) order by p.last_seen desc), '[]'::jsonb) from (select * from players order by last_seen desc limit 100) p));
 end $$;
@@ -1449,6 +1453,9 @@ begin
     when 'hide' then update players set hidden = (p_value = 'true') where pid = p_pid;
     when 'noboard' then update players set no_board = (p_value = 'true') where pid = p_pid;
     when 'ban' then update players set banned = (p_value = 'true') where pid = p_pid;
+      if p_value = 'true' then perform oc_club_remove(p_pid); delete from club_chat where pid = p_pid; end if;
+    when 'chatmute' then update players set chat_muted = (p_value = 'true') where pid = p_pid;
+      if p_value = 'true' then delete from club_chat where pid = p_pid; end if;
     when 'coins' then update players set coins = greatest(0, coins + p_value::bigint) where pid = p_pid;
     when 'takecoins' then
       if p_value::bigint < 0 then perform oc_fail('enter how much to take (a positive number)'); end if;
@@ -1528,8 +1535,354 @@ begin
   delete from reports where reporter = p.pid or target = p.pid;
   delete from suggestions where pid = p.pid;
   delete from trade_log where a = p.pid or b = p.pid;
+  perform oc_club_remove(p.pid);
   delete from players where pid = p.pid;
   return jsonb_build_object('ok', true);
+end $$;
+
+-- ============ clubs and the Lodge ============
+-- Is this text OK to show other players? Used for club names, mottos and chat. Blocks swearing and slurs (also spelled
+-- with numbers or spaced out), links, emails, phone numbers and asking for social media, so nobody shares contact details.
+create or replace function public.oc_bad_text(t text) returns boolean language plpgsql immutable as $$
+declare raw text := lower(coalesce(t, '')); norm text; w text; toks text[]; joined text[] := '{}'; run text := ''; x text;
+  anywhere text[] := array['fuck','fuk','fck','phuck','shit','sh1t','bitch','biatch','cunt','nigg','nigga','faggot','asshole','slut','whore','porn','nazi','hitler','penis','vagina','boob','retard','pedo','molest','nude','horny','jizz','dildo','blowjob','handjob','wank','bastard','douche','tranny','beaner','wetback','killyourself','killurself','killyoself','suicide','pussy','cocksuck','dickhead','motherf','jackass','dumbass','snapchat','instagram','discord','tiktok','whatsapp','telegram','facetime','phonenumber','myaddress','whereulive','wheredoyoulive','whereyoulive','howoldareyou','howoldru','howoldareu','sendpic'];
+  whole text[] := array['ass','asses','sex','sexy','sexual','rape','raped','rapist','fag','fags','dick','dicks','cock','cocks','tit','tits','titties','kkk','hoe','hoes','cum','anal','twat','prick','spic','chink','kike','dyke','coon','gook','kys','stfu','snap','insta','kik','hell0kitty','porno','thot','simp4','nudes','damnit0'];
+begin
+  if raw ~ '(https?:|www\.|\.com|\.net|\.org|\.gg|\.io|\.tv|\.me\M|\.ly\M|\.co\M)' then return true; end if;   -- links
+  if raw ~ '[a-z0-9._-]+@[a-z0-9-]+\.[a-z]' then return true; end if;                                          -- emails
+  if regexp_replace(raw, '[^0-9]', '', 'g') ~ '[0-9]{7,}' then return true; end if;                             -- phone numbers
+  -- letters swapped for numbers and signs (sh1t, @ss) are swapped back, but real numbers ("455 lb", "$25,000") are left alone
+  norm := '';
+  foreach w in array regexp_split_to_array(raw, '\s+') loop
+    w := regexp_replace(w, '^[^a-z0-9@$]+|[^a-z0-9]+$', '', 'g');
+    if w ~ '[a-z]' and w !~ '^[$]?[0-9][0-9,.]*(lb|lbs|oz|k|m|x|st|nd|rd|th|am|pm|ft|in|s)?$' then norm := norm || ' ' || translate(w, '013457@$!|+', 'oieastasiit'); end if;
+  end loop;
+  norm := regexp_replace(norm, '[^a-z ]', ' ', 'g');
+  toks := regexp_split_to_array(btrim(regexp_replace(norm, ' +', ' ', 'g')), ' ');
+  -- letters typed one at a time ("f u c k") are put back together
+  foreach w in array toks loop
+    if length(w) = 1 then run := run || w;
+    else if run <> '' then joined := joined || run; run := ''; end if; joined := joined || w; end if;
+  end loop;
+  if run <> '' then joined := joined || run; end if;
+  foreach w in array joined loop
+    w := regexp_replace(w, '(.)\1{2,}', '\1', 'g');                                                             -- fuuuuck -> fuck
+    if w = any(whole) then return true; end if;
+    foreach x in array anywhere loop if position(x in w) > 0 then return true; end if; end loop;
+  end loop;
+  -- two-word phrases with the space taken out
+  norm := replace(array_to_string(joined, ' '), ' ', '');
+  foreach x in array array['killyourself','killurself','phonenumber','myaddress','wheredoyoulive','whereulive','howoldareyou','howoldru','sendpic','sendnudes','addmeon','textme','callme','dmme','motherf'] loop
+    if position(x in norm) > 0 then return true; end if;
+  end loop;
+  return false;
+end $$;
+
+-- The club week: Monday 00:00 to Sunday 23:59, US Eastern (it ends when the weekend derby does).
+create or replace function public.oc_club_week(ts timestamptz) returns text language sql stable as $$
+  select 'w' || to_char(date_trunc('week', ts at time zone 'America/New_York'), 'YYYY-MM-DD');
+$$;
+create or replace function public.oc_club_cfg() returns jsonb language sql stable as $$
+  select coalesce((select v from config where k = 'clubs'), '{"max":20,"create":5000,"lodge":[50000,250000,1000000,5000000,25000000],"prizes":[25000,12000,6000],"minPts":100,"fishCap":500}'::jsonb) $$;
+-- Lodge level of the club a player is in (0 with no club). Each level: fish sell for 1% more and bites come 1% sooner.
+create or replace function public.oc_lodge(p_pid uuid) returns int language sql stable as $$
+  select coalesce((select c.lodge from club_members m join clubs c on c.id = m.club where m.pid = p_pid), 0) $$;
+create or replace function public.oc_club_say(p_club bigint, p_text text) returns void language plpgsql as $$
+begin
+  insert into club_chat (club, pid, name, kind, text) values (p_club, null, null, 'note', p_text);
+  delete from club_chat where club = p_club and id < (select min(id) from (select id from club_chat where club = p_club order by id desc limit 200) x);
+end $$;
+create or replace function public.oc_club_mini(p_pid uuid) returns jsonb language sql stable as $$
+  select (select jsonb_build_object('id', c.id, 'name', c.name, 'lodge', c.lodge, 'role', m.role) from club_members m join clubs c on c.id = m.club where m.pid = p_pid) $$;
+
+-- Every kept catch scores its weight in pounds for your club this week (capped per fish so one monster can't decide it).
+create or replace function public.oc_club_score(p public.players, p_lb numeric) returns void language plpgsql as $$
+declare cid bigint;
+begin
+  if p.no_board or p.hidden or p.banned then return; end if;
+  select club into cid from club_members where pid = p.pid;
+  if cid is null then return; end if;
+  insert into club_scores (week, club, pid, pts) values (oc_club_week(now()), cid, p.pid, least(p_lb, (oc_club_cfg() ->> 'fishCap')::numeric))
+    on conflict (week, club, pid) do update set pts = club_scores.pts + excluded.pts;
+end $$;
+
+-- Pays out every finished week: the top 3 clubs win coins for each member who scored enough that week and is still in the club.
+create or replace function public.oc_club_award() returns void language plpgsql as $$
+declare wk text; cur text := oc_club_week(now()); cfg jsonb := oc_club_cfg(); rec record; rk int; res jsonb; prize bigint; n int;
+begin
+  for wk in select distinct s.week from club_scores s where s.week < cur and not exists (select 1 from club_weeks w where w.week = s.week) order by 1 loop
+    begin insert into club_weeks (week) values (wk); exception when unique_violation then continue; end;
+    res := '[]'::jsonb; rk := 0;
+    for rec in select c.id, c.name, sum(s.pts) pts from club_scores s join clubs c on c.id = s.club where s.week = wk group by c.id, c.name order by sum(s.pts) desc, c.id limit 10 loop
+      rk := rk + 1; prize := coalesce((cfg -> 'prizes' ->> (rk - 1))::bigint, 0); n := 0;
+      if prize > 0 then
+        update players pl set coins = coins + prize from club_scores s join club_members m on m.pid = s.pid and m.club = s.club
+          where s.week = wk and s.club = rec.id and s.pts >= (cfg ->> 'minPts')::numeric and pl.pid = s.pid and not pl.banned;
+        get diagnostics n = row_count;
+        perform oc_club_say(rec.id, 'Your club finished #' || rk || ' last week! ' || n || ' member' || (case when n = 1 then '' else 's' end) || ' won $' || to_char(prize, 'FM999,999,999') || ' each.');
+      end if;
+      if rk = 1 then update clubs set wins = wins + 1 where id = rec.id; end if;
+      res := res || jsonb_build_object('rank', rk, 'id', rec.id, 'name', rec.name, 'pts', round(rec.pts), 'prize', prize, 'paid', n);
+    end loop;
+    update club_weeks set results = res where week = wk;
+    if rk > 0 then perform oc_news('club', null, (res -> 0 ->> 'name') || ' won the weekly club race with ' || to_char((res -> 0 ->> 'pts')::numeric, 'FM999,999,999') || ' lb of fish!', jsonb_build_object('club', res -> 0 -> 'id')); end if;
+  end loop;
+end $$;
+
+-- Taking someone out of their club (they left, were kicked, banned or deleted). The leader's job passes on; an empty club closes.
+create or replace function public.oc_club_remove(p_pid uuid) returns void language plpgsql as $$
+declare m public.club_members; heir uuid;
+begin
+  select * into m from club_members where pid = p_pid;
+  if m.pid is null then return; end if;
+  delete from club_members where pid = p_pid;
+  if not exists (select 1 from club_members where club = m.club) then delete from clubs where id = m.club; return; end if;
+  if m.role = 'leader' then
+    select pid into heir from club_members where club = m.club order by (role = 'officer') desc, joined_at limit 1;
+    update club_members set role = 'leader' where pid = heir;
+    perform oc_club_say(m.club, (select name from players where pid = heir) || ' is the new club leader.');
+  end if;
+end $$;
+
+create or replace function public.oc_club_json(p_club bigint, p_me uuid) returns jsonb language plpgsql stable as $$
+declare c public.clubs; cfg jsonb := oc_club_cfg(); wk text := oc_club_week(now()); myrole text; last public.club_weeks;
+begin
+  select * into c from clubs where id = p_club;
+  if c.id is null then return null; end if;
+  select role into myrole from club_members where pid = p_me and club = p_club;
+  select * into last from club_weeks order by week desc limit 1;
+  return jsonb_build_object('id', c.id, 'name', c.name, 'motto', c.motto, 'open', c.open, 'lodge', c.lodge, 'bank', c.bank, 'donated', c.donated, 'wins', c.wins, 'since', c.created_at,
+    'next', cfg -> 'lodge' -> c.lodge, 'role', myrole, 'max', cfg -> 'max',
+    'members', (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name, 'tag', p.tag, 'role', m.role, 'joined', m.joined_at, 'donated', m.donated,
+        'pts', coalesce((select round(s.pts) from club_scores s where s.week = wk and s.club = c.id and s.pid = m.pid), 0), 'online', p.last_seen > now() - interval '10 minutes')
+        order by (m.role = 'leader') desc, (m.role = 'officer') desc, p.name), '[]'::jsonb) from club_members m join players p on p.pid = m.pid where m.club = c.id),
+    'requests', case when myrole in ('leader', 'officer') then (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name, 'tag', p.tag, 'catches', p.stats -> 'catches', 'at', r.at) order by r.at), '[]'::jsonb)
+        from club_requests r join players p on p.pid = r.pid where r.club = c.id and not p.banned) else '[]'::jsonb end,
+    'pts', (select coalesce(round(sum(pts)), 0) from club_scores where week = wk and club = c.id),
+    'rank', (select count(*) + 1 from (select club, sum(pts) t from club_scores where week = wk group by club) x where x.t > (select coalesce(sum(pts), 0) from club_scores where week = wk and club = c.id)),
+    'chat', case when myrole is null then '[]'::jsonb else (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'pid', x.pid, 'name', x.name, 'kind', x.kind, 'text', x.text, 'at', x.at) order by x.id), '[]'::jsonb)
+        from (select * from club_chat h where h.club = c.id and (h.pid is null or not oc_blocked(p_me, h.pid)) order by h.id desc limit 80) x) end);
+end $$;
+
+-- The clubs page. In a club: your club, the weekly race and last week's winners. Not in one: clubs you can join.
+create or replace function public.get_club(p_pid uuid, p_secret text, p_q text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cid bigint; wk text := oc_club_week(now()); cfg jsonb := oc_club_cfg(); last public.club_weeks; q text := lower(btrim(coalesce(p_q, '')));
+begin
+  p := oc_auth(p_pid, p_secret);
+  perform oc_club_award();
+  select club into cid from club_members where pid = p_pid;
+  select * into last from club_weeks order by week desc limit 1;
+  return jsonb_build_object('club', oc_club_json(cid, p_pid), 'week', wk, 'cfg', cfg, 'muted', p.chat_muted,
+    'endsAt', (date_trunc('week', now() at time zone 'America/New_York') + interval '7 days') at time zone 'America/New_York',
+    'board', (select coalesce(jsonb_agg(x order by x.rank), '[]'::jsonb) from (
+        select row_number() over (order by sum(s.pts) desc, c.id) as rank, c.id, c.name, c.lodge, round(sum(s.pts)) pts, (select count(*) from club_members m where m.club = c.id) members
+        from club_scores s join clubs c on c.id = s.club where s.week = wk group by c.id, c.name, c.lodge order by sum(s.pts) desc, c.id limit 10) x),
+    'last', case when last.week is null then null else jsonb_build_object('week', last.week, 'results', last.results) end,
+    'requested', (select coalesce(jsonb_agg(r.club), '[]'::jsonb) from club_requests r where r.pid = p_pid),
+    'list', case when cid is not null and q = '' then '[]'::jsonb else (select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+        select c.id, c.name, c.motto, c.open, c.lodge, c.wins, (select count(*) from club_members m where m.club = c.id) members,
+               coalesce((select round(sum(pts)) from club_scores s where s.week = wk and s.club = c.id), 0) pts
+        from clubs c where q = '' or c.name_key like '%' || replace(q, ' ', '') || '%'
+        order by (select count(*) from club_members m where m.club = c.id) >= (cfg ->> 'max')::int, coalesce((select sum(pts) from club_scores s where s.week = wk and s.club = c.id), 0) desc, c.lodge desc, c.id limit 40) x) end,
+    'now', now());
+end $$;
+
+create or replace function public.club_create(p_pid uuid, p_secret text, p_name text, p_open boolean default true) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; nm text := btrim(regexp_replace(coalesce(p_name, ''), ' +', ' ', 'g')); cost bigint := (oc_club_cfg() ->> 'create')::bigint; cid bigint;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if exists (select 1 from club_members where pid = p_pid) then perform oc_fail('leave your club first'); end if;
+  if nm !~ '^[A-Za-z0-9][A-Za-z0-9 ]{1,18}[A-Za-z0-9]$' then perform oc_fail('club names are 3 to 20 letters, numbers and spaces'); end if;
+  if oc_bad_text(nm) then perform oc_fail('pick a different club name'); end if;
+  if exists (select 1 from clubs where name_key = lower(replace(nm, ' ', ''))) then perform oc_fail('that club name is taken'); end if;
+  if p.coins < cost then perform oc_fail('starting a club costs $' || to_char(cost, 'FM999,999,999')); end if;
+  update players set coins = coins - cost where pid = p_pid;
+  insert into clubs (name, name_key, open) values (nm, lower(replace(nm, ' ', '')), coalesce(p_open, true)) returning id into cid;
+  insert into club_members (pid, club, role) values (p_pid, cid, 'leader');
+  delete from club_requests where pid = p_pid;
+  perform oc_club_say(cid, p.name || ' started the club. Welcome to ' || nm || '!');
+  return jsonb_build_object('ok', true, 'coins', p.coins - cost, 'club', oc_club_json(cid, p_pid));
+end $$;
+
+create or replace function public.club_join(p_pid uuid, p_secret text, p_club bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; c public.clubs; n int; mx int := (oc_club_cfg() ->> 'max')::int;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if exists (select 1 from club_members where pid = p_pid) then perform oc_fail('leave your club first'); end if;
+  select * into c from clubs where id = p_club for update;
+  if c.id is null then perform oc_fail('no such club'); end if;
+  select count(*) into n from club_members where club = c.id;
+  if n >= mx then perform oc_fail('that club is full'); end if;
+  if not c.open then
+    if (select count(*) from club_requests where club = c.id) >= 30 then perform oc_fail('that club has too many requests waiting'); end if;
+    if (select count(*) from club_requests where pid = p_pid) >= 5 then perform oc_fail('you already asked 5 clubs'); end if;
+    insert into club_requests (club, pid) values (c.id, p_pid) on conflict do nothing;
+    return jsonb_build_object('ok', true, 'requested', true);
+  end if;
+  insert into club_members (pid, club) values (p_pid, c.id);
+  delete from club_requests where pid = p_pid;
+  perform oc_club_say(c.id, p.name || ' joined the club.');
+  return jsonb_build_object('ok', true, 'club', oc_club_json(c.id, p_pid));
+end $$;
+
+-- A leader or officer answers someone who asked to join.
+create or replace function public.club_respond(p_pid uuid, p_secret text, p_target uuid, p_accept boolean) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; mx int := (oc_club_cfg() ->> 'max')::int;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  if m.pid is null or m.role not in ('leader', 'officer') then perform oc_fail('only the leader and officers can do that'); end if;
+  perform 1 from clubs where id = m.club for update;
+  if not exists (select 1 from club_requests where club = m.club and pid = p_target) then perform oc_fail('that request is gone'); end if;
+  if p_accept then
+    if exists (select 1 from club_members where pid = p_target) then delete from club_requests where pid = p_target; perform oc_fail('they joined another club'); end if;
+    if (select count(*) from club_members where club = m.club) >= mx then perform oc_fail('the club is full'); end if;
+    insert into club_members (pid, club) values (p_target, m.club);
+    delete from club_requests where pid = p_target;
+    perform oc_club_say(m.club, (select name from players where pid = p_target) || ' joined the club.');
+  else
+    delete from club_requests where club = m.club and pid = p_target;
+  end if;
+  return jsonb_build_object('ok', true, 'club', oc_club_json(m.club, p_pid));
+end $$;
+
+create or replace function public.club_leave(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cid bigint;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select club into cid from club_members where pid = p_pid;
+  if cid is null then perform oc_fail('you are not in a club'); end if;
+  perform 1 from clubs where id = cid for update;
+  perform oc_club_remove(p_pid);
+  if exists (select 1 from clubs where id = cid) then perform oc_club_say(cid, p.name || ' left the club.'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.club_kick(p_pid uuid, p_secret text, p_target uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; t public.club_members;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  select * into t from club_members where pid = p_target;
+  if m.pid is null or t.pid is null or t.club <> m.club or p_target = p_pid then perform oc_fail('they are not in your club'); end if;
+  if not (m.role = 'leader' or (m.role = 'officer' and t.role = 'member')) then perform oc_fail('you cannot remove them'); end if;
+  perform oc_club_remove(p_target);
+  perform oc_club_say(m.club, (select name from players where pid = p_target) || ' was removed from the club.');
+  return jsonb_build_object('ok', true, 'club', oc_club_json(m.club, p_pid));
+end $$;
+
+-- The leader makes someone an officer, a member again, or the new leader.
+create or replace function public.club_role(p_pid uuid, p_secret text, p_target uuid, p_role text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; t public.club_members;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  select * into t from club_members where pid = p_target;
+  if m.pid is null or m.role <> 'leader' then perform oc_fail('only the leader can do that'); end if;
+  if t.pid is null or t.club <> m.club or p_target = p_pid then perform oc_fail('they are not in your club'); end if;
+  if p_role not in ('leader', 'officer', 'member') then perform oc_fail('bad role'); end if;
+  update club_members set role = p_role where pid = p_target;
+  if p_role = 'leader' then update club_members set role = 'officer' where pid = p_pid;
+    perform oc_club_say(m.club, (select name from players where pid = p_target) || ' is the new club leader.'); end if;
+  return jsonb_build_object('ok', true, 'club', oc_club_json(m.club, p_pid));
+end $$;
+
+create or replace function public.club_set(p_pid uuid, p_secret text, p_open boolean, p_motto text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; mo text := btrim(coalesce(p_motto, ''));
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  if m.pid is null or m.role <> 'leader' then perform oc_fail('only the leader can do that'); end if;
+  if length(mo) > 60 then perform oc_fail('keep the motto under 60 letters'); end if;
+  if mo <> '' and (p.chat_muted or oc_bad_text(mo)) then perform oc_fail('pick a different motto'); end if;
+  update clubs set open = coalesce(p_open, open), motto = mo where id = m.club;
+  return jsonb_build_object('ok', true, 'club', oc_club_json(m.club, p_pid));
+end $$;
+
+-- Chip in coins to build the Lodge. Coins put in can never be taken back out.
+create or replace function public.club_donate(p_pid uuid, p_secret text, p_amount bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; c public.clubs; cfg jsonb := oc_club_cfg(); cost bigint; amt bigint := p_amount; up boolean := false;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select c2.* into c from club_members m join clubs c2 on c2.id = m.club where m.pid = p_pid for update of c2;
+  if c.id is null then perform oc_fail('you are not in a club'); end if;
+  cost := (cfg -> 'lodge' ->> c.lodge)::bigint;
+  if cost is null then perform oc_fail('the Lodge is fully built'); end if;
+  if amt is null or amt < 100 then perform oc_fail('chip in at least $100'); end if;
+  amt := least(amt, cost - c.bank);
+  if p.coins < amt then perform oc_fail('not enough coins'); end if;
+  update players set coins = coins - amt where pid = p_pid;
+  update club_members set donated = donated + amt where pid = p_pid;
+  c.bank := c.bank + amt;
+  if c.bank >= cost then c.bank := 0; c.lodge := c.lodge + 1; up := true; end if;
+  update clubs set bank = c.bank, lodge = c.lodge, donated = donated + amt where id = c.id;
+  perform oc_club_say(c.id, p.name || ' chipped in $' || to_char(amt, 'FM999,999,999,999') || ' for the Lodge.');
+  if up then
+    perform oc_club_say(c.id, 'The Lodge is now level ' || c.lodge || '! Everyone in the club sells fish for ' || c.lodge || '% more and gets bites ' || c.lodge || '% sooner.');
+    perform oc_news('club', null, c.name || ' built their Lodge up to level ' || c.lodge || '!', jsonb_build_object('club', c.id));
+  end if;
+  return jsonb_build_object('ok', true, 'coins', p.coins - amt, 'gave', amt, 'levelUp', up, 'club', oc_club_json(c.id, p_pid));
+end $$;
+
+-- Club chat. Typed messages go through the filter; you can send one every 2 seconds and 12 a minute.
+create or replace function public.club_chat_send(p_pid uuid, p_secret text, p_text text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cid bigint; tx text := btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'));
+begin
+  p := oc_auth(p_pid, p_secret);
+  select club into cid from club_members where pid = p_pid;
+  if cid is null then perform oc_fail('you are not in a club'); end if;
+  if p.chat_muted then perform oc_fail('you are muted in chat'); end if;
+  if length(tx) < 1 or length(tx) > 140 then perform oc_fail('messages are 1 to 140 letters'); end if;
+  if exists (select 1 from club_chat where pid = p_pid and at > now() - interval '2 seconds') or (select count(*) from club_chat where pid = p_pid and at > now() - interval '1 minute') >= 12 then perform oc_fail('slow down a little'); end if;
+  if oc_bad_text(tx) then perform oc_fail('that message is not allowed. No swearing, links, or sharing phone numbers or social media.'); end if;
+  insert into club_chat (club, pid, name, text) values (cid, p_pid, p.name, tx);
+  delete from club_chat where club = cid and id < (select min(id) from (select id from club_chat where club = cid order by id desc limit 200) x);
+  return jsonb_build_object('ok', true, 'club', oc_club_json(cid, p_pid));
+end $$;
+
+-- Take a message down: your own, or anyone's if you are the leader or an officer.
+create or replace function public.club_chat_delete(p_pid uuid, p_secret text, p_id bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; h public.club_chat;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  select * into h from club_chat where id = p_id;
+  if m.pid is null or h.id is null or h.club <> m.club or h.kind <> 'say' then perform oc_fail('that message is gone'); end if;
+  if h.pid is distinct from p_pid and m.role not in ('leader', 'officer') then perform oc_fail('only the leader and officers can do that'); end if;
+  delete from club_chat where id = p_id;
+  return jsonb_build_object('ok', true, 'club', oc_club_json(m.club, p_pid));
+end $$;
+
+-- Report a chat message. The words are saved with the report so the admin can see exactly what was said.
+create or replace function public.club_chat_report(p_pid uuid, p_secret text, p_id bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; m public.club_members; h public.club_chat;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select * into m from club_members where pid = p_pid;
+  select * into h from club_chat where id = p_id;
+  if m.pid is null or h.id is null or h.club <> m.club or h.pid is null or h.pid = p_pid then perform oc_fail('that message is gone'); end if;
+  if (select count(*) from reports where reporter = p_pid and at > now() - interval '1 day') >= 10 then perform oc_fail('too many reports today'); end if;
+  insert into reports (reporter, target, reason, note) values (p_pid, h.pid, 'chat', h.text);
+  -- three different members reporting the same message takes it down right away
+  if (select count(distinct reporter) from reports where reason = 'chat' and target = h.pid and note = h.text and at > now() - interval '1 day') >= 3 then delete from club_chat where id = p_id; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Admin: every club, or one club's chat; close a club or rename it.
+create or replace function public.admin_clubs(p_key text, p_club bigint default null, p_action text default null, p_value text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform oc_admin(p_key);
+  if p_club is not null and p_action = 'delete' then delete from clubs where id = p_club; return jsonb_build_object('ok', true); end if;
+  if p_club is not null and p_action = 'rename' then
+    update clubs set name = btrim(p_value), name_key = lower(replace(btrim(p_value), ' ', '')) where id = p_club; return jsonb_build_object('ok', true); end if;
+  if p_club is not null and p_action = 'delmsg' then delete from club_chat where id = p_value::bigint and club = p_club; end if;
+  if p_club is not null then
+    return jsonb_build_object('club', (select to_jsonb(c) from clubs c where c.id = p_club),
+      'members', (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name || '#' || p.tag, 'role', m.role, 'muted', p.chat_muted) order by m.joined_at), '[]'::jsonb) from club_members m join players p on p.pid = m.pid where m.club = p_club),
+      'chat', (select coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'pid', h.pid, 'name', h.name, 'kind', h.kind, 'text', h.text, 'at', h.at) order by h.id desc), '[]'::jsonb) from club_chat h where h.club = p_club));
+  end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'motto', c.motto, 'lodge', c.lodge, 'open', c.open, 'members', (select count(*) from club_members m where m.club = c.id),
+      'msgs', (select count(*) from club_chat h where h.club = c.id and h.kind = 'say'), 'lastMsg', (select max(at) from club_chat h where h.club = c.id and h.kind = 'say')) order by c.id desc), '[]'::jsonb) from clubs c);
 end $$;
 
 -- ============ permissions ============

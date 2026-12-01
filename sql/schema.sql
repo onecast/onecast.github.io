@@ -342,6 +342,58 @@ create index if not exists signups_ip on public.signups (ip, at);
 alter table public.players add column if not exists signup_ip text;
 alter table public.lines add column if not exists fight_min_at timestamptz; -- a crankbait/jerkbait fight can't be won faster than this
 
+-- ============ Clubs and the Lodge (Dec 2026) ============
+-- A club is up to 20 anglers. Members chip in coins to build the Lodge (small bonuses for everyone), score points with
+-- every catch for the weekly club race, and can chat (typed chat goes through oc_bad_text).
+create table if not exists public.clubs (
+  id bigserial primary key,
+  name text not null,
+  name_key text not null unique,
+  motto text not null default '',
+  open boolean not null default true,
+  lodge int not null default 0,
+  bank bigint not null default 0,
+  donated bigint not null default 0,
+  wins int not null default 0,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.club_members (
+  pid uuid primary key references public.players(pid) on delete cascade,
+  club bigint not null references public.clubs(id) on delete cascade,
+  role text not null default 'member',
+  joined_at timestamptz not null default now(),
+  donated bigint not null default 0
+);
+create index if not exists club_members_club on public.club_members (club);
+create table if not exists public.club_requests (
+  club bigint not null references public.clubs(id) on delete cascade,
+  pid uuid not null references public.players(pid) on delete cascade,
+  at timestamptz not null default now(),
+  primary key (club, pid)
+);
+create table if not exists public.club_chat (
+  id bigserial primary key,
+  club bigint not null references public.clubs(id) on delete cascade,
+  pid uuid,
+  name text,
+  kind text not null default 'say',
+  text text not null,
+  at timestamptz not null default now()
+);
+create index if not exists club_chat_club on public.club_chat (club, id desc);
+-- points per club, per player, per week (weeks run Monday to Sunday, US Eastern)
+create table if not exists public.club_scores (
+  week text not null,
+  club bigint not null references public.clubs(id) on delete cascade,
+  pid uuid not null references public.players(pid) on delete cascade,
+  pts numeric not null default 0,
+  primary key (week, club, pid)
+);
+create index if not exists club_scores_club on public.club_scores (club, week);
+create table if not exists public.club_weeks (week text primary key, results jsonb not null default '[]', awarded_at timestamptz not null default now());
+alter table public.players add column if not exists chat_muted boolean not null default false;
+alter table public.reports add column if not exists note text;
+
 -- Lock everything down. The website only gets the functions.
 do $$ declare t text; begin
   for t in select tablename from pg_tables where schemaname='public' loop
