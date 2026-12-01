@@ -136,7 +136,7 @@ function tick(){
   if(sig!==lastHoles){ lastHoles=sig; G.renderHoles(); G.renderPanel(); G.renderSonar(); G.renderHUD(); checkBiteAlert(); }
   if(sec!==lastSec){ lastSec=sec; G.renderStatus(); if(sec%5===0) G.renderHoles(); if(sec%30===0) G.renderHUD(); if(sec%60===0&&!document.hidden) G.refresh(); }
 }
-function loop(ms){ requestAnimationFrame(loop); tick(); SC.draw(ms); }
+function loop(ms){ requestAnimationFrame(loop); tick(); if(!(window.TOWN&&window.TOWN.on)) SC.draw(ms); }
 
 /* ---------- casting and reeling ---------- */
 G.cast=function(){

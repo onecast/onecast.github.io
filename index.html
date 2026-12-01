@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230A1530'/%3E%3Cpath d='M3 8h2v1H3zM5 7h2v3H5zM7 6h5v5H7zM12 7h1v3h-1zM10 7h1v1h-1z' fill='%23FFC94A'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/game.css?v=2e347951">
+<link rel="stylesheet" href="css/game.css?v=0e931dcc">
 </head>
 <body>
 <div class="game" id="game">
@@ -36,6 +36,7 @@
         <button class="pbtn" id="hudAlert" type="button" title="Get a little pop-up when a fish bites">ALERT</button>
         <button class="pbtn" id="indexBtn" type="button" title="Every fish: caught ones in colour, the rest blacked out">INDEX</button>
         <button class="pbtn" id="profBtn" type="button" title="Your profile">PROFILE</button>
+        <button class="pbtn gold" id="townBtn" type="button" title="Walk around the town of Harlow">TOWN</button>
         <button class="pbtn" id="mapBtn" type="button">MAP</button>
         <button class="pbtn" id="menuBtn" type="button">MENU<span class="badge" id="menuBadge" hidden>!</span></button>
       </div>
@@ -91,6 +92,19 @@
   </div>
 
   <!-- menu -->
+  <!-- Harlow: the town you can walk around (js/town*.js) -->
+  <div class="town" id="townView" hidden>
+    <canvas id="townCanvas" aria-label="The town of Harlow"></canvas>
+    <div class="town-top">
+      <div class="chips"><span class="chip money"><span class="coin"></span><span id="townCoins">$0</span></span><span class="chip" id="townWhere">HARLOW</span></div>
+      <div class="town-btns"><button class="pbtn gold" id="townFish" type="button" title="Back to your fishing lines">FISH</button><button class="pbtn" id="townBag" type="button">BUCKET</button><button class="pbtn" id="townMenu" type="button">MENU</button></div>
+    </div>
+    <div class="town-side" id="townSide"></div>
+    <button class="town-act" id="townAct" type="button" hidden></button>
+    <div class="town-talk" id="townTalk" hidden><div class="tt-face" id="talkFace"></div><div class="tt-body"><div class="tt-name" id="talkName"></div><div class="tt-text" id="talkText"></div><div class="tt-pick" id="talkPick"></div></div><span class="tt-more" id="talkMore">&#9660;</span></div>
+    <div class="town-panel" id="townPanel" hidden></div>
+  </div>
+
   <div class="overlay" id="menuOv" hidden><div class="dialog wide">
     <div class="d-head"><h2 class="d-title">MENU</h2><div class="d-tools"><button class="x" data-close type="button" aria-label="Close">X</button></div></div>
     <div class="wallet"><span class="lbl">WALLET</span><span class="v"><span class="coin"></span><span id="menuCoins">$0</span></span></div>
@@ -235,10 +249,14 @@
 <script src="js/ui.js?v=d8139ad1"></script>
 <script src="js/derby.js?v=3cf7160f"></script>
 <script src="js/club.js?v=b152c408"></script>
+<script src="js/town-art.js?v=b327e94d"></script>
+<script src="js/town.js?v=9300f535"></script>
+<script src="js/town-maps.js?v=140ea390"></script>
+<script src="js/town-life.js?v=909a752a"></script>
 <script src="js/event.js?v=3884e794"></script>
 <script src="js/tank.js?v=cd318855"></script>
 <script src="js/presence.js?v=7be3f6f8"></script>
 <script src="js/appbanner.js?v=78242942"></script>
-<script src="js/main.js?v=8f5c130b"></script>
+<script src="js/main.js?v=555336a3"></script>
 </body>
 </html>
