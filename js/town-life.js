@@ -41,7 +41,7 @@ function hourNow(){ return TW.forceHour!=null?TW.forceHour:TW.hour(); }
 function gate(mapId,other){ var m=TW._.built()[mapId]||TW.build(mapId); if(!m) return null;
   if(m.indoor){ var d=m.doors[0]; return d?[d.x,d.y-1]:null; }
   for(var i=0;i<m.doors.length;i++) if(m.doors[i].to===other) return [m.doors[i].x,m.doors[i].y+1];
-  return [38,7]; }                                            // "home": up the north road
+  return m.home||[38,7]; }                                    // "home": their own front door, or up the north road
 function ensure(id){ if(folk[id]) return folk[id]; var P=TW.NPC[id], s=slot(id,hourNow()), f=s[1]==='off'?[0,0]:feet(s[2],s[3]);
   return (folk[id]={id:id,name:P.name,first:first(id),look:P.look,m:s[1],x:f[0],y:f[1],dir:s[4]||0,home:s[4]||0,anim:0,moving:false,path:null,then:null,key:s.join(','),glance:3+Math.random()*5}); }
 function present(){ var m=TW.map; if(!m) return; m.npcs=TW.PEOPLE.map(ensure).filter(function(n){ return n.m===m.id; }).concat(m.extra||[]); m.npcs.forEach(function(n){ n.hidden=false; n.mark=markFor(n.id); }); }
@@ -83,11 +83,11 @@ TW.scene=function(lines){ var i=0; function step(){ if(i>=lines.length) return P
     return TW.say(sp==='you'?me():sp?who(sp):null,run).then(step); } return step(); };
 function playEvent(id,h){ var P=TW.NPC[id], ev=P.events[h];
   return TW.scene(ev.lines).then(function(){ return N.me('town_event',{p_npc:id,p_hearts:h}); }).then(function(r){ var g=G(); setTown(r.town); g.s.coins=r.coins; if(r.items) g.s.items=r.items; TW.hud(); present();
-    var it=r.item&&D.ITEM_BY_ID[r.item]; toast(it?first(id)+' gave you: '+it.name+'! It is in your wardrobe.':r.gotCoins?'You got '+D.money(r.gotCoins)+'.':'A new memory with '+P.name+'.'); if(root.NATIVE) root.NATIVE.buzz('big'); }).catch(function(e){ G().fail(e); }); }
+    var it=r.item&&D.ITEM_BY_ID[r.item], fu=r.furn&&D.TOWN.cabin.furni[r.furn]; toast(fu?first(id)+' gave you: '+fu.name+'. It is waiting in your cabin.':it?first(id)+' gave you: '+it.name+'! It is in your wardrobe.':r.gotCoins?'You got '+D.money(r.gotCoins)+'.':'A new memory with '+P.name+'.'); if(root.NATIVE) root.NATIVE.buzz('big'); }).catch(function(e){ G().fail(e); }); }
 TW.onTalk=function(n){ if(n.say) return TW.say({name:n.name,look:n.look},n.say); var id=n.id, P=TW.NPC[id], f=fr(id), g=G();
   if(!f||!f.t) return TW.say({name:P.name,look:P.look},P.intro).then(function(){ return N.me('town_talk',{p_npc:id}); }).then(function(r){ setTown(r.town); present(); toast('You met '+P.name+'.'); }).catch(g.fail);
   var ev=nextEvent(id); if(ev) return playEvent(id,ev);
-  var first=f.t!==day(), gifted=f.g===day(), keeps=KEEP[id]&&TW.map.id===KEEP[id].map, picks=[];
+  var first=f.t!==day(), gifted=f.g===day(), keeps=KEEP[id]&&(TW.map.id===KEEP[id].map||(KEEP[id].also&&KEEP[id].also())), picks=[];
   if(keeps) picks.push({t:KEEP[id].label,gold:true,fn:function(){ TW.endTalk(true); KEEP[id].fn(); }});
   picks.push({t:gifted?'GIFT GIVEN TODAY':'GIVE A GIFT',gold:!keeps&&!gifted,fn:function(){ if(gifted){ TW.endTalk(true); TW.say(who(id),'You\'ve already given me something today. Tomorrow!'); return; } TW.endTalk(true); giftPicker(id); }});
   picks.push({t:'BYE',fn:function(){}});
@@ -123,7 +123,7 @@ function give(id,x){ var g=G(), P=TW.NPC[id], before=TW.hearts(id);
   }).catch(function(e){ TW.closePanel(); g.fail(e); }); }
 
 /* ---------- the townsfolk list ---------- */
-var PLACE={baitshop:'at the bait shop',townhall:'at Town Hall',diner:'at the diner',museum:'at the museum',workshop:'at the workshop',off:'at home for the night'};
+var PLACE={woods:'in Whisper Woods',dam:'up at the old dam',baitshop:'at the bait shop',townhall:'at Town Hall',diner:'at the diner',museum:'at the museum',workshop:'at the workshop',off:'at home for the night'};
 function whereNow(id){ var s=slot(id,hourNow()); if(s[1]!=='harlow') return PLACE[s[1]]||'around town'; var x=s[2], y=s[3];
   return y>=36&&x<36?'out on the pier':y>=29&&x>=38&&x<=43?'at the harbor':y>=29?'on the beach':x>=27&&x<=36&&y>=13&&y<=22?'in the square':x>=44&&y>=20?'near the lodge':x<=14?'outside the museum':x>=52?'outside the workshop':'around town'; }
 TW.people=function(){ TW.panel('THE PEOPLE OF HARLOW',function(body){ var ul=el('ul','rows people');
@@ -137,7 +137,6 @@ TW.people=function(){ TW.panel('THE PEOPLE OF HARLOW',function(body){ var ul=el(
   body.appendChild(el('p','note','Talk to people once a day and bring them fish they love. As you become friends they\'ll tell you more, and give you things you can\'t buy.')); body.appendChild(ul); }); };
 
 /* ---------- other things in town ---------- */
-TW.mail=function(){ return TW.say(null,'No mail today.'); };
 TW.rest=function(){ return TW.say(null,'You sit on the bed for a minute. Your lines are still in the water.'); };
 
 /* ---------- start-up ---------- */

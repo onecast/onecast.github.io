@@ -415,14 +415,16 @@ D.GEAR=[
    events: the reward for the story scene at that many hearts. The scenes themselves are in js/town-people.js. */
 D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:45,ok:20,dislike:-20,hate:-40},big:1.5,bigAt:0.6,
  people:{
-  opal:{love:['rainbow','brook','crappie'],like:['brown','perch','pumpkinseed','kokanee','walleye','atlanticsalmon'],dislike:['carp','bowfin'],hate:['bullshark','longnosegar'],events:{2:{coins:500},4:{item:'coat_harlow'},6:{coins:5000}}},
-  gus:{love:['channel','flathead','bluecat'],like:['carp','bowfin','drum','walleye','vundu','wels','redtail'],dislike:['rainbow','brook','pumpkinseed'],hate:['pinfish'],events:{2:{coins:500},4:{item:'hat_gus'},6:{coins:5000}}},
-  rosa:{love:['walleye','perch','flounder'],like:['crappie','bluegill','striper','rainbow','snapper','halibut','pompano','reddrum','cod'],dislike:['carp','gar','longnosegar','spottedgar'],hate:['bowfin','bullshark'],events:{2:{coins:500},4:{item:'hat_chef'},6:{coins:5000}}},
-  mae:{love:['bowfin','longnosegar','lakesturgeon','whitesturgeon','arapaima','sixgill'],like:['spottedgar','gar','floridagar','muskie','pike','eel','burbot','icefish','notothen'],dislike:['carp','northernsnakehead'],hate:[],events:{2:{coins:500},4:{item:'coat_lab'},6:{coins:5000}}},
-  rex:{love:['largemouth','muskie','marlin','peacock'],like:['smallmouth','spotted','striper','pike','gt','bluefin'],dislike:['perch','pumpkinseed','chub'],hate:['bluegill'],events:{2:{coins:500},4:{item:'hat_rex'},6:{coins:5000}}},
-  juno:{love:['spottedgar','eel','sculpin','piranha','icefish'],like:['bowfin','longnosegar','bullshark','carp','chub','pinfish','payara','goliathtiger','tigerfish'],dislike:['rainbow','brown'],hate:['walleye'],events:{2:{coins:500},4:{item:'hat_juno'},6:{coins:5000}}},
-  silas:{love:['striper','bluefish','halibut','reddrum'],like:['flounder','spanish','pompano','sheepshead','cod','snapper','mahi','wahoo','yellowfin'],dislike:['bluegill','pumpkinseed','crappie'],hate:['carp'],events:{2:{coins:500},4:{item:'coat_pea'},6:{coins:5000}}},
-  hank:{love:['smallmouth','brown','pike'],like:['walleye','perch','channel','laketrout','chinook','coho'],dislike:['pinfish','spot'],hate:['bullshark'],events:{2:{coins:500},4:{item:'pants_work'},6:{coins:5000}}}
+  opal:{love:['rainbow','brook','crappie'],like:['brown','perch','pumpkinseed','kokanee','walleye','atlanticsalmon'],dislike:['carp','bowfin'],hate:['bullshark','longnosegar'],events:{2:{coins:500},4:{item:'coat_harlow'},6:{coins:5000},8:{coins:15000},10:{furn:'k_key'}}},
+  gus:{love:['channel','flathead','bluecat'],like:['carp','bowfin','drum','walleye','vundu','wels','redtail'],dislike:['rainbow','brook','pumpkinseed'],hate:['pinfish'],events:{2:{coins:500},4:{item:'hat_gus'},6:{coins:5000},8:{coins:15000},10:{furn:'k_book'}}},
+  rosa:{love:['walleye','perch','flounder'],like:['crappie','bluegill','striper','rainbow','snapper','halibut','pompano','reddrum','cod'],dislike:['carp','gar','longnosegar','spottedgar'],hate:['bowfin','bullshark'],events:{2:{coins:500},4:{item:'hat_chef'},6:{coins:5000},8:{coins:15000},10:{furn:'k_pot'}}},
+  mae:{love:['bowfin','longnosegar','lakesturgeon','whitesturgeon','arapaima','sixgill'],like:['spottedgar','gar','floridagar','muskie','pike','eel','burbot','icefish','notothen'],dislike:['carp','northernsnakehead'],hate:[],events:{2:{coins:500},4:{item:'coat_lab'},6:{coins:5000},8:{coins:15000},10:{furn:'k_sonar'}}},
+  rex:{love:['largemouth','muskie','marlin','peacock'],like:['smallmouth','spotted','striper','pike','gt','bluefin'],dislike:['perch','pumpkinseed','chub'],hate:['bluegill'],events:{2:{coins:500},4:{item:'hat_rex'},6:{coins:5000},8:{coins:15000},10:{furn:'k_ribbons'}}},
+  juno:{love:['spottedgar','eel','sculpin','piranha','icefish'],like:['bowfin','longnosegar','bullshark','carp','chub','pinfish','payara','goliathtiger','tigerfish'],dislike:['rainbow','brown'],hate:['walleye'],events:{2:{coins:500},4:{item:'hat_juno'},6:{coins:5000},8:{coins:15000},10:{furn:'k_sub'}}},
+  silas:{love:['striper','bluefish','halibut','reddrum'],like:['flounder','spanish','pompano','sheepshead','cod','snapper','mahi','wahoo','yellowfin'],dislike:['bluegill','pumpkinseed','crappie'],hate:['carp'],events:{2:{coins:500},4:{item:'coat_pea'},6:{coins:5000},8:{coins:15000},10:{furn:'k_wheel'}}},
+  birdie:{far:'trail',love:['brook','kokanee','grayling'],like:['rainbow','brown','perch','bluegill','pumpkinseed','cisco','whitefish'],dislike:['carp','channel','drum'],hate:['bullshark','flathead'],events:{2:{coins:500},4:{item:'hat_bee'},6:{coins:5000},8:{coins:15000},10:{furn:'k_honey'}}},
+  ines:{far:'road',love:['laketrout','burbot','whitefish'],like:['walleye','pike','cisco','lakesturgeon','steelhead','chinook','coho'],dislike:['bluegill','pumpkinseed'],hate:['carp'],events:{2:{coins:500},4:{item:'coat_hivis'},6:{coins:5000},8:{coins:15000},10:{furn:'k_gauge'}}},
+  hank:{love:['smallmouth','brown','pike'],like:['walleye','perch','channel','laketrout','chinook','coho'],dislike:['pinfish','spot'],hate:['bullshark'],events:{2:{coins:500},4:{item:'pants_work'},6:{coins:5000},8:{coins:15000},10:{furn:'k_chair3'}}}
   },
  /* Rebuilding the town. Each project needs fish from your bucket and coins. needs = projects that must be finished first.
     The story text for each one is in js/town-work.js. */
@@ -432,7 +434,10 @@ D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:
   shop:{name:'Rebuild the Workshop',who:'hank',coins:15000,fish:{smallmouth:6,channel:5,walleye:4,brown:3},reward:{coins:3000}},
   light:{name:'Relight the Lighthouse',who:'silas',needs:['shop'],coins:60000,fish:{striper:5,bluefish:5,flounder:3,reddrum:2},reward:{item:'hat_keeper'}},
   road:{name:'Clear the Dam Road',who:'hank',needs:['shop'],coins:40000,fish:{pike:5,laketrout:3,muskie:1},reward:{coins:5000}},
-  fest:{name:'Bring Back Harlow Days',who:'opal',needs:['diner','museum'],coins:25000,fish:{crappie:10,walleye:8,rainbow:6},reward:{item:'coat_fest'}}
+  fest:{name:'Bring Back Harlow Days',who:'opal',needs:['diner','museum'],coins:25000,fish:{crappie:10,walleye:8,rainbow:6},reward:{item:'coat_fest'}},
+  trail:{name:'Clear the Woods Trail',who:'opal',needs:['shop'],coins:20000,fish:{bluegill:8,pumpkinseed:4,brown:3},reward:{coins:2500}},
+  /* hearts = how good a friend you have to be with these people before the project can start */
+  boat:{name:'Build Walt\'s Boat',who:'hank',needs:['shop','light','road'],hearts:{hank:8,silas:8},coins:250000,fish:{walleye:6,pike:4,muskie:2,lakesturgeon:1},reward:{coins:0}}
  },
  /* The museum: give it one of every fish. perFish = you are paid this many times the fish's value. regions = the prize for
     finishing every fish from that part of the world. all = the prize for the whole collection. */
@@ -452,6 +457,10 @@ D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:
    crate:{name:'Tackle crate',price:100,w:1,h:1},barrel:{name:'Barrel',price:100,w:1,h:1},
    /* festival prizes: bought with festival tickets, not coins */
    tree:{name:'Winter tree',w:1,h:1,fest:true},lantern:{name:'Paper lantern',w:1,h:1,fest:true},vase:{name:'Vase of spring flowers',w:1,h:1,fest:true},pumpkin:{name:'Harvest pumpkin',w:1,h:1,fest:true},bunting:{name:'Festival bunting',w:1,h:1,wall:true,fest:true},
+   /* keepsakes: given by friends at ten hearts (and one at the end of the story). Never sold. */
+   k_key:{name:'Key to the town',w:1,h:1,wall:true,gift:true},k_book:{name:'The First-Fish Book',w:1,h:1,gift:true},k_pot:{name:'Abuela\'s stew pot',w:1,h:1,gift:true},k_sonar:{name:'Framed sonar print',w:1,h:1,wall:true,gift:true},
+   k_ribbons:{name:'Nine red ribbons',w:1,h:1,wall:true,gift:true},k_sub:{name:'SUB-1 (recovered)',w:1,h:1,gift:true},k_wheel:{name:'Ship\'s wheel',w:1,h:1,wall:true,gift:true},k_chair3:{name:'The three-legged chair',w:1,h:1,gift:true},
+   k_honey:{name:'Jar of woods honey',w:1,h:1,gift:true},k_gauge:{name:'Brass depth gauge',w:1,h:1,wall:true,gift:true},k_lantern:{name:'Walt\'s lantern',w:1,h:1,gift:true},
    frame1:{name:'Painting: goldfish',price:250,w:1,h:1,wall:true},frame2:{name:'Painting: old pike',price:250,w:1,h:1,wall:true},frame3:{name:'Painting: sunfish',price:250,w:1,h:1,wall:true},
    window:{name:'Window',price:300,w:1,h:1,wall:true},clock:{name:'Wall clock',price:400,w:1,h:1,wall:true}
   }},
@@ -466,7 +475,46 @@ D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:
     shop:[{item:'hat_harlow',tix:6},{item:'coat_parade',tix:8},{furn:'bunting',tix:5},{furn:'lantern',tix:5}]},
   fall:{name:'Harvest Fish Fry',from:[10,10],to:[10,20],tasks:[{sp:'perch',n:6,tix:3},{sp:'brown',n:3,tix:3},{sp:'smallmouth',n:4,tix:3},{sp:'coho',n:1,tix:4},{sp:'chinook',n:1,tix:5},{sp:'muskie',n:1,tix:6}],
     shop:[{item:'hat_harvest',tix:6},{item:'coat_flannel',tix:8},{furn:'pumpkin',tix:5},{furn:'lantern',tix:5}]}
- }
+ },
+ /* Cooking. Rosa (or the stove in your cabin) turns fish, and things you find in the woods, into a meal. A meal helps your
+    fishing for a while. buff: sell = fish sell for this % more; bite = bites come this % sooner; size = fish run this % bigger;
+    luck = legends are this % likelier. One meal at a time: a new one replaces the old one. hearts = how well Rosa has to know you. */
+ meals:{
+  fry:{name:'Panfish fry',hearts:0,mins:30,fish:{bluegill:2},buff:{sell:3}},
+  chowder:{name:'Lake chowder',hearts:1,mins:45,fish:{perch:2,crappie:1},buff:{bite:5}},
+  tacos:{name:'Catfish tacos',hearts:2,mins:60,fish:{channel:2},bag:{herb:1},buff:{sell:5}},
+  smoked:{name:'Smoked trout',hearts:3,mins:60,fish:{rainbow:2},bag:{herb:1},buff:{size:3}},
+  pie:{name:'Wild berry pie',hearts:4,mins:60,bag:{berry:4},buff:{bite:8}},
+  walleye:{name:'Walleye and mushrooms',hearts:5,mins:90,fish:{walleye:2},bag:{mushroom:2},buff:{sell:8}},
+  stew:{name:'Abuela\'s fish stew',hearts:6,mins:120,fish:{walleye:1,perch:2,channel:1},bag:{mint:1},buff:{luck:25}},
+  feast:{name:'The Captain\'s feast',hearts:8,mins:120,fish:{striper:2,halibut:1},bag:{mushroom:2,herb:2},buff:{sell:10,bite:5}}
+ },
+ /* Things to pick in Whisper Woods and up at the dam. Each spot can be picked once a day. max = how many of each you can carry.
+    spots: id -> [what grows there, the project that opens the way]. Where each spot is on the map is in js/town-wild.js. */
+ forage:{max:30,items:{berry:{name:'Wild berries'},mushroom:{name:'Mushrooms'},herb:{name:'Wild herbs'},mint:{name:'River mint'}},
+  spots:{w1:['berry','trail'],w2:['berry','trail'],w3:['mushroom','trail'],w4:['mushroom','trail'],w5:['herb','trail'],w6:['herb','trail'],w7:['berry','trail'],w8:['mushroom','trail'],
+         d1:['herb','road'],d2:['mushroom','road'],d3:['mint','road'],d4:['berry','road'],d5:['herb','road']}},
+ /* Letters in your mailbox. Each one comes once, when its condition comes true. when: done = a finished project; hearts = {person: hearts};
+    met = how many people you have met; mus = fish in the museum; cabin = cabin size; fin = the end of the story. The words are in js/town-more.js. */
+ mail:{
+  welcome:{from:'opal',when:{},gift:{coins:250}},
+  gus:{from:'gus',when:{hearts:{gus:1}},gift:{coins:300}},
+  county:{from:null,when:{met:8},gift:{}},
+  diner:{from:'rosa',when:{done:'diner'},gift:{coins:500}},
+  museum:{from:'mae',when:{mus:10},gift:{coins:2000}},
+  rex:{from:'rex',when:{hearts:{rex:3}},gift:{}},
+  opal2:{from:'opal',when:{done:'shop'},gift:{coins:1000}},
+  hank:{from:'hank',when:{cabin:2},gift:{furn:'lamp'}},
+  juno:{from:'juno',when:{hearts:{juno:5}},gift:{furn:'crate'}},
+  silas:{from:'silas',when:{done:'light'},gift:{coins:3000}},
+  ines:{from:'ines',when:{done:'road'},gift:{}},
+  birdie:{from:'birdie',when:{hearts:{birdie:2}},gift:{bag:{berry:3}}},
+  walt:{from:null,when:{fin:true},gift:{coins:25000}}
+ },
+ /* The end of the story, and after. everyone = the friends who each have to be at eight hearts (and have told you so).
+    bell: once the story is finished you can ring the bell on the beach once a day for a blessing (same kinds of help as a meal). */
+ finale:{needs:'boat',everyone:['opal','gus','rosa','mae','rex','juno','silas','hank','birdie','ines'],hearts:8,reward:{item:'hat_walt',furn:'k_lantern',coins:50000}},
+ bell:{mins:60,buff:{luck:20,size:2}}
 };
 /* Clubs and the Lodge. max = members per club; create = cost to start one; lodge = coins to build each level (level N: fish sell
    N% higher and bites come N% sooner for every member); prizes = coins each scoring member of the top 3 clubs wins every week;
@@ -534,6 +582,9 @@ D.ITEMS=[
  {id:'coat_slicker',slot:'coat',name:'Spring slicker',price:0,prize:true,c:{O:'#F0C030',o:'#C89A1A',G:'#2B2F3A'}},
  {id:'hat_harlow',slot:'hat',name:'Harlow Days cap',price:0,prize:true,hat:'cap',c:{R:'#C8302A',W:'#F4F4F4',C:'#F0E6D2',r:'#F4F0E0'}},
  {id:'coat_parade',slot:'coat',name:'Parade shirt',price:0,prize:true,c:{O:{chk:['#C8302A','#F4F0E0']},o:'#8E1E1A',G:'#2B2F3A'}},
+ {id:'hat_bee',slot:'hat',name:'Beekeeper\'s straw hat',price:0,prize:true,hat:'straw',c:{R:'#E8D08A',W:'#F4F4F4',C:'#8A6A2A',r:'#C8A850'}},
+ {id:'coat_hivis',slot:'coat',name:'Dam keeper\'s jacket',price:0,prize:true,c:{O:'#F08A1A',o:'#C86A0A',G:'#E8E8E8'}},
+ {id:'hat_walt',slot:'hat',name:'Walt\'s fishing hat',price:0,prize:true,hat:'bucket',c:{R:'#6A7A4A',W:'#F4F4F4',C:'#4A5A34',r:'#FFC94A'}},
  {id:'hat_harvest',slot:'hat',name:'Harvest bucket hat',price:0,prize:true,hat:'bucket',c:{R:'#D8772A',W:'#F4F4F4',C:'#8A4A2A',r:'#8A4A2A'}},
  {id:'coat_flannel',slot:'coat',name:'Fish fry flannel',price:0,prize:true,c:{O:{chk:['#8A2E2E','#2A1A1A']},o:'#5C1E1E',G:'#2B2F3A'}},
  {id:'coat_orange',slot:'coat',name:'Orange parka',price:0,c:{O:'#E8732A',o:'#B5521A',G:'#2B2F3A'}},

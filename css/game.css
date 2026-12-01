@@ -812,3 +812,18 @@ body.in-town .tipbox,body.in-town .coach,body.in-town .app-banner{display:none}
 .town-emotes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;background:rgba(10,21,48,.97);border:3px solid var(--edge)}
 .town-emotes[hidden]{display:none}
 .town-emotes button{font-size:22px;line-height:1;padding:6px;cursor:pointer;background:var(--panel-lo);border:2px solid var(--edge)}
+/* cooking, the mailbox and the little "what is helping you" chips */
+.chip.buff .k{color:var(--sonar)}
+.cook .row{grid-template-columns:auto minmax(0,1fr) auto}
+.cook .sub.needs span{white-space:nowrap}
+.cook .sub.needs .ok{color:var(--sonar)}
+.cook .sub.needs .no{color:#FF8A8D}
+.pie{display:block;width:26px;height:16px;border-radius:13px 13px 3px 3px;background:#C8843A;box-shadow:inset 0 5px 0 #8A2E5A,inset 0 -3px 0 #A86A2A}
+.env{display:block;width:30px;height:20px;background:#F4ECD8;border:2px solid #C8B48A;box-sizing:border-box;position:relative}
+.env:after{content:"";position:absolute;left:3px;right:3px;top:2px;height:8px;border-bottom:2px solid #C8B48A;transform:skewY(0)}
+.fest-dot{display:block;width:22px;height:22px;border:3px solid var(--edge)}
+.fest-dot.spring{background:#F6B4D0}.fest-dot.summer{background:#46933F}.fest-dot.fall{background:#D8772A}.fest-dot.winter{background:#E2ECF4}
+.letter{background:#F4ECD8;color:#3A2A1A;border:3px solid #C8B48A;padding:14px 16px;font:21px/1.25 var(--term);max-height:52vh;overflow:auto}
+.letter-h{font:10px/1.4 var(--pixel);color:#8A2E2E;margin-bottom:10px}
+.letter p{margin:0 0 9px}
+.letter p:last-child{margin-bottom:0}

@@ -58,7 +58,7 @@ TW.MAPS.harlow=function(m){
   m.put(function(){ return T.flag('#FFC94A'); },55,25,{});
 
   // the square
-  m.put(O.fountain,30,17,{fw:3,fh:2,oy:4}); m.act(30,17,3,2,'LOOK AT THE STATUE',say(null,['THE LEAPING BASS. Harlow, founded 1911.','Somebody has rubbed its nose shiny for luck.']));
+  m.put(O.fountain,30,17,{fw:3,fh:2,oy:4}); m.act(30,17,3,2,'LOOK AT THE STATUE',function(){ TW.say(null,TW.state().fin?['THE LEAPING BASS. Harlow, founded 1911.','Somebody has scratched out BASS on the plaque and written WARDEN. The handwriting looks a lot like the mayor\'s.']:['THE LEAPING BASS. Harlow, founded 1911.','Somebody has rubbed its nose shiny for luck.']); });
   [[27,13],[36,13],[27,22],[36,22]].forEach(function(p){ m.put(O.lamp,p[0],p[1],{glow:{r:30,y:5}}); });
   [[6,19],[14,19],[22,19],[41,19],[50,19],[58,19],[33,27]].forEach(function(p){ m.put(O.lamp,p[0],p[1],{glow:{r:30,y:5}}); });
   m.put(O.bench,28,15,{}); m.put(O.bench,35,15,{}); m.put(O.bench,29,21,{}); m.put(O.bench,34,21,{});
@@ -69,8 +69,8 @@ TW.MAPS.harlow=function(m){
   m.put(function(){ return O.flowerbed(0); },28,13,{oy:-2}); m.put(function(){ return O.flowerbed(1); },29,13,{oy:-2});
 
   // your cabin
-  m.put(O.mailbox,12,28,{}); m.act(12,28,1,1,'CHECK THE MAIL',function(){ TW.mail(); });
-  m.put(O.well,19,23,{fw:1,fh:1}); m.act(19,23,1,1,'LOOK DOWN THE WELL',say(null,['It is a long way down.','Something glints at the bottom. You can\'t reach it.']));
+  m.put(O.mailbox,12,28,{}); m.act(12,28,1,1,function(){ var n=TW.mailWaiting?TW.mailWaiting().length:0; return 'CHECK THE MAIL'+(n?' ('+n+')':''); },function(){ TW.mail(); });
+  m.put(O.well,19,23,{fw:1,fh:1}); m.act(19,23,1,1,'LOOK DOWN THE WELL',function(){ TW.say(null,TW.state().fin?['It is a long way down.','Far below you can hear water moving. The old river, still going somewhere.']:['It is a long way down.','Something glints at the bottom. You can\'t reach it.']); });
   [[6,27],[7,27],[8,27],[9,27]].forEach(function(p){ m.put(O.fence,p[0],p[1],{oy:-2}); });
   m.put(O.stump,5,24,{}); m.put(function(){ return O.flowerbed(2); },14,26,{oy:-2});
 
@@ -81,8 +81,10 @@ TW.MAPS.harlow=function(m){
   m.put(function(){ return O.sign('HARBOR'); },42,28,{}); m.act(42,28,1,1,'READ THE SIGN',say(null,'HARLOW HARBOR. Boats to every water in the world leave from the end of this dock.'));
   m.put(function(){ return O.sign('PIER'); },33,28,{});
   if(!TW.fixed('road')){ m.put(O.log,37,6,{fw:4,fh:1}); m.act(37,6,4,1,'LOOK AT THE FALLEN TREE',function(){ TW.ruin('road'); }); }
-  else { m.put(O.stump,37,6,{}); m.block(38,4,2,1,0); m.block(38,3,2,1,0); m.act(38,4,2,1,'WALK UP THE DAM ROAD',function(){ TW.damRoad?TW.damRoad():TW.say(null,'The road is clear. It winds up into the hills toward the old dam.'); },{on:true,reach:2}); }
-  m.put(function(){ return O.sign('WOODS'); },3,16,{}); m.block(2,17,1,2); m.put(O.fence,2,17,{}); m.put(O.fence,2,18,{}); m.act(2,17,1,2,'LOOK DOWN THE TRAIL',say(null,'The trail into Whisper Woods is overgrown. Nobody has walked it in years.'));
+  else { m.put(O.stump,37,6,{}); m.fill(38,3,2,2,'p'); m.block(38,4,2,1,0); m.door(38,3,'dam',19,33,3); m.door(39,3,'dam',20,33,3); m.put(function(){ return O.sign('DAM'); },40,7,{}); }
+  m.put(function(){ return O.sign('WOODS'); },3,16,{});
+  if(!TW.fixed('trail')){ m.block(2,17,1,2); m.put(O.fence,2,17,{}); m.put(O.fence,2,18,{}); m.act(2,17,1,2,'LOOK DOWN THE TRAIL',function(){ TW.ruin('trail'); }); }
+  else { m.door(2,17,'woods',40,15,1); m.door(2,18,'woods',40,16,1); }
   m.put(function(){ return O.sign('CLOSED'); },60,16,{}); m.block(61,17,1,2); m.put(O.fence,61,17,{}); m.put(O.fence,61,18,{}); m.act(61,17,1,2,'LOOK DOWN THE ROAD',say(null,'ROAD CLOSED. The old cannery is down this way. It shut years ago.'));
   [[3,30],[25,30],[55,29],[12,30],[48,30]].forEach(function(p,k){ m.put(function(){ return O.rock(k); },p[0],p[1],{}); });
   // the lighthouse on its rock
@@ -99,6 +101,8 @@ TW.MAPS.harlow=function(m){
   m.act(29,39,6,2,function(){ var g=G(); return 'GO FISHING'+(g.s.spot!=='basslake'?' ('+g.spot().name.toUpperCase()+')':''); },function(){ TW.exit(); },{on:true,reach:2});
   m.act(38,36,6,2,'SET SAIL (WORLD MAP)',function(){ UI.open('mapOv'); },{on:true,reach:2});
   if(!TW.fixed('light')) m.act(43,37,1,1,'LOOK AT THE LIGHTHOUSE',function(){ TW.ruin('light'); },{reach:10});
+  if(TW.fixed('boat')){ m.put(O.waltboat,36,33,{solid:false,fw:3,fh:1,ox:8,oy:4}); m.act(39,32,1,3,'WALT\'S BOAT',function(){ TW.waltBoat(); },{reach:10}); }
+  if(TW.state&&TW.state().fin){ m.put(O.bell,29,29,{}); m.act(29,29,1,1,function(){ return TW.bellRung&&TW.bellRung()?'LOOK AT THE BELL':'RING THE BELL'; },function(){ TW.ringBell(); }); }
 };
 
 /* ---- insides ---- */
@@ -131,7 +135,7 @@ TW.MAPS.townhall=function(m){
   m.door(5,8,'harlow',31,13,0);
   m.put(IN.bookcase,1,3,{fw:2,fh:1}); m.put(IN.bookcase,9,3,{fw:2,fh:1});
   m.put(IN.desk,5,4,{fw:2,fh:1}); m.put(IN.plant,1,7,{}); m.put(IN.plant,10,7,{});
-  m.act(1,3,2,1,'LOOK AT THE BOOKS',say(null,'Town records going back to 1911. The pages from 1962 have been torn out.'));
+  m.act(1,3,2,1,'LOOK AT THE BOOKS',function(){ var e=((TW.friend&&TW.friend('opal'))||{}).e||[]; TW.say(null,e.indexOf(8)>=0?['Town records going back to 1911. The page from 1962 is back where it belongs.','Eleven names in faded ink, and a twelfth in fresh blue. Yours.']:'Town records going back to 1911. The pages from 1962 have been torn out.'); });
   wallArt(m,function(){ return IN.frame(3); },4,-10); wallArt(m,IN.window,7,-8);
 };
 TW.MAPS.diner=function(m){

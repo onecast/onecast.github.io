@@ -400,6 +400,7 @@ begin
   mult := (case when coalesce((p.gear ->> 'comfort')::boolean, false) then 0.75 else 1 end)
         * coalesce((pk ->> 'all')::numeric, (pk ->> sp.water)::numeric, (case when sp.region in ('arctic','southern') then (pk ->> 'polar')::numeric end), 1);
   mult := mult * (1 - oc_lodge(p.pid) / 100.0); -- the club Lodge: bites 1% sooner per level
+  mult := mult * (1 - oc_town_buff(p.town, 'bite') / 100.0); -- a meal from Rosa's kitchen
   crewed := host is not null or exists (select 1 from crews c where c.host = p.pid and c.status = 'aboard' and c.spot = p.spot);
   if crewed then mult := mult * 0.9; end if;
 end $$;
@@ -608,7 +609,7 @@ begin
   per := oc_period(bite, sp.tz);
   -- a boat can make fish bigger (perk size) and legends likelier (perk luck): the Dilbar superyacht does both
   select perk into bperk from gear where id = ac.boat;
-  select * into r from oc_roll(p.spot, p_bait, mins, per, ac.small, oc_rod_bonus((p.gear ->> 'rod')::int) + coalesce((bperk ->> 'size')::numeric, 0));
+  select * into r from oc_roll(p.spot, p_bait, mins, per, ac.small, oc_rod_bonus((p.gear ->> 'rod')::int) + coalesce((bperk ->> 'size')::numeric, 0) + oc_town_buff(p.town, 'size') / 100.0);
   -- hard lures: this cast uses up one cast of the lure tied on (tie on a new one when it is worn out), and it might snag
   if coalesce(bt.uses, 0) > 0 then
     lu := coalesce(p.gear -> 'lures' -> p_bait, '{"n":0,"left":0}'::jsonb); ln_n := coalesce((lu ->> 'n')::int, 0); ln_left := coalesce((lu ->> 'left')::int, 0);
@@ -622,7 +623,7 @@ begin
   end if;
   if oc_is_lure(p_bait) then update players set lure_casts = lure_casts + 1 where pid = p_pid; end if;
   insert into lines (pid, idx, spot, bait, cast_at, bite_at, species, lb, inches, variant, snap, legend_roll, snag_at, wait_mins)
-    values (p_pid, p_idx, p.spot, p_bait, case when oc_is_lure(p_bait) then bite - (mins * interval '1 minute') else now() end, bite, r.species, r.lb, r.inches, r.variant, random() < oc_reel_snap((p.gear ->> 'reel')::int), random() / (oc_finder_luck((p.gear ->> 'finder')::int) * coalesce((bperk ->> 'luck')::numeric, 1)), snag, mins)
+    values (p_pid, p_idx, p.spot, p_bait, case when oc_is_lure(p_bait) then bite - (mins * interval '1 minute') else now() end, bite, r.species, r.lb, r.inches, r.variant, random() < oc_reel_snap((p.gear ->> 'reel')::int), random() / (oc_finder_luck((p.gear ->> 'finder')::int) * coalesce((bperk ->> 'luck')::numeric, 1) * (1 + oc_town_buff(p.town, 'luck') / 100.0)), snag, mins)
     returning * into ln;
   select * into p from players where pid = p_pid;
   return jsonb_build_object('line', oc_line_json(ln, (p.gear ->> 'finder')::int), 'small', ac.small, 'baits', to_jsonb(p.baits), 'gear', p.gear, 'now', now());
@@ -852,7 +853,7 @@ begin
 end $$;
 
 create or replace function public.sell_fish(p_pid uuid, p_secret text, p_ids bigint[]) returns jsonb language plpgsql security definer set search_path = public as $$
-declare p public.players; total bigint := 0; n int := 0; f public.fish; v bigint; newcoins bigint; bonus bigint := 0;
+declare p public.players; total bigint := 0; n int := 0; f public.fish; v bigint; newcoins bigint; bonus bigint := 0; meal bigint := 0;
 begin
   p := oc_auth(p_pid, p_secret);
   if p_ids is null or array_length(p_ids, 1) is null or array_length(p_ids, 1) > 500 then perform oc_fail('nothing to sell'); end if;
@@ -867,9 +868,11 @@ begin
     delete from fish where id = f.id;
   end loop;
   -- the club Lodge: fish sell for 1% more per level
-  bonus := floor(total * oc_lodge(p_pid) / 100.0); total := total + bonus;
+  bonus := floor(total * oc_lodge(p_pid) / 100.0);
+  meal := floor(total * oc_town_buff(p.town, 'sell') / 100.0);   -- a meal from Rosa's kitchen can add a little more
+  total := total + bonus + meal;
   update players set coins = coins + total, stats = stats || jsonb_build_object('sold', coalesce((stats ->> 'sold')::int, 0) + n, 'earned', coalesce((stats ->> 'earned')::bigint, 0) + total) where pid = p_pid returning coins into newcoins;
-  return jsonb_build_object('coins', newcoins, 'sold', n, 'total', total, 'clubBonus', bonus, 'now', now());
+  return jsonb_build_object('coins', newcoins, 'sold', n, 'total', total, 'clubBonus', bonus, 'mealBonus', meal, 'now', now());
 end $$;
 
 create or replace function public.buy(p_pid uuid, p_secret text, p_kind text, p_id text) returns jsonb language plpgsql security definer set search_path = public as $$
@@ -1897,12 +1900,20 @@ begin
   return t;
 end $$;
 
+-- Some people live out of town (far = the project that opens the way to them): you cannot talk to them before then.
+create or replace function public.oc_town_reach(p public.players, p_npc text) returns void language plpgsql stable as $$
+declare far text := oc_town_cfg() -> 'people' -> p_npc ->> 'far';
+begin
+  if far is not null and not (coalesce(p.town -> 'done', '[]'::jsonb) ? far) then perform oc_fail('you have not found the way there yet'); end if;
+end $$;
+
 -- Say hello. The first talk each day (Harlow time) earns a little friendship.
 create or replace function public.town_talk(p_pid uuid, p_secret text, p_npc text) returns jsonb language plpgsql security definer set search_path = public as $$
 declare p public.players; cfg jsonb := oc_town_cfg(); h jsonb; today text := oc_town_day(); gain int := 0; top int; t jsonb;
 begin
   p := oc_auth(p_pid, p_secret);
   if not (coalesce(cfg -> 'people', '{}'::jsonb) ? p_npc) then perform oc_fail('nobody by that name lives here'); end if;
+  perform oc_town_reach(p, p_npc);
   h := coalesce(p.town -> 'h' -> p_npc, '{}'::jsonb); top := (cfg ->> 'heart')::int * (cfg ->> 'maxHearts')::int;
   if h ->> 't' is distinct from today then
     gain := (cfg ->> 'talk')::int;
@@ -1919,6 +1930,7 @@ begin
   p := oc_auth(p_pid, p_secret);
   ppl := cfg -> 'people' -> p_npc;
   if ppl is null then perform oc_fail('nobody by that name lives here'); end if;
+  perform oc_town_reach(p, p_npc);
   h := coalesce(p.town -> 'h' -> p_npc, '{}'::jsonb);
   if h ->> 'g' = today then perform oc_fail('you already gave them a gift today'); end if;
   select * into f from fish where id = p_fish and pid = p_pid and not released for update;
@@ -1937,7 +1949,7 @@ end $$;
 
 -- A friendship scene has played: mark it seen and hand over its reward. Each scene pays once.
 create or replace function public.town_event(p_pid uuid, p_secret text, p_npc text, p_hearts int) returns jsonb language plpgsql security definer set search_path = public as $$
-declare p public.players; cfg jsonb := oc_town_cfg(); ev jsonb; h jsonb; t jsonb; v_coins bigint; v_item text;
+declare p public.players; cfg jsonb := oc_town_cfg(); ev jsonb; h jsonb; t jsonb; v_coins bigint; v_item text; v_furn text;
 begin
   p := oc_auth(p_pid, p_secret);
   ev := cfg -> 'people' -> p_npc -> 'events' -> (p_hearts::text);
@@ -1949,14 +1961,22 @@ begin
   if v_item is not null and not exists (select 1 from items i where i.id = v_item) then v_item := null; end if;
   update players pl set coins = pl.coins + v_coins, items = case when v_item is not null and not (v_item = any(pl.items)) then array_append(pl.items, v_item) else pl.items end where pl.pid = p_pid;
   t := oc_town_set(p_pid, 'h', p_npc, h || jsonb_build_object('e', coalesce(h -> 'e', '[]'::jsonb) || to_jsonb(p_hearts)));
-  return jsonb_build_object('coins', p.coins + v_coins, 'gotCoins', v_coins, 'item', v_item, 'items', (select to_jsonb(pl.items) from players pl where pl.pid = p_pid), 'town', t);
+  v_furn := ev ->> 'furn';
+  if v_furn is not null and (cfg -> 'cabin' -> 'furni') ? v_furn then t := oc_town_set(p_pid, 'furn', v_furn, to_jsonb(oc_cabin_owned(t, v_furn) + 1)); else v_furn := null; end if;
+  return jsonb_build_object('coins', p.coins + v_coins, 'gotCoins', v_coins, 'item', v_item, 'furn', v_furn, 'items', (select to_jsonb(pl.items) from players pl where pl.pid = p_pid), 'town', t);
 end $$;
 
 -- ---- rebuilding the town ----
 -- players.town: "b": {project: {species: given, "$": coins given}}, "done": [projects finished]
 create or replace function public.oc_town_grant(p_pid uuid, p_reward jsonb) returns void language plpgsql as $$
-declare v_item text := p_reward ->> 'item';
+declare v_item text := p_reward ->> 'item'; v_furn text := p_reward ->> 'furn'; k text; mx int := coalesce((oc_town_cfg() -> 'forage' ->> 'max')::int, 30);
 begin
+  if v_furn is not null and (oc_town_cfg() -> 'cabin' -> 'furni') ? v_furn then
+    update players pl set town = jsonb_set(pl.town, '{furn}', coalesce(pl.town -> 'furn', '{}'::jsonb) || jsonb_build_object(v_furn, oc_cabin_owned(pl.town, v_furn) + 1)) where pl.pid = p_pid;
+  end if;
+  if p_reward ? 'bag' then for k in select jsonb_object_keys(p_reward -> 'bag') loop
+    update players pl set town = jsonb_set(pl.town, '{bag}', coalesce(pl.town -> 'bag', '{}'::jsonb) || jsonb_build_object(k, least(mx, coalesce((pl.town -> 'bag' ->> k)::int, 0) + (p_reward -> 'bag' ->> k)::int))) where pl.pid = p_pid;
+  end loop; end if;
   if v_item is not null and not exists (select 1 from items i where i.id = v_item) then v_item := null; end if;
   update players pl set coins = pl.coins + coalesce((p_reward ->> 'coins')::bigint, 0),
     items = case when v_item is not null and not (v_item = any(pl.items)) then array_append(pl.items, v_item) else pl.items end where pl.pid = p_pid;
@@ -1972,6 +1992,9 @@ begin
   if coalesce(p.town -> 'done', '[]'::jsonb) ? p_project then perform oc_fail('that is already finished'); end if;
   for dep in select jsonb_array_elements_text(coalesce(pr -> 'needs', '[]'::jsonb)) loop
     if not (coalesce(p.town -> 'done', '[]'::jsonb) ? dep) then perform oc_fail('something else has to be finished first'); end if;
+  end loop;
+  for dep in select jsonb_object_keys(coalesce(pr -> 'hearts', '{}'::jsonb)) loop
+    if coalesce((p.town -> 'h' -> dep ->> 'p')::int, 0) < (pr -> 'hearts' ->> dep)::int * (cfg ->> 'heart')::int then perform oc_fail('you are not close enough friends yet'); end if;
   end loop;
   b := coalesce(p.town -> 'b' -> p_project, '{}'::jsonb);
   for f in select * from fish where id = any(coalesce(p_fish, '{}'::bigint[])) and pid = p_pid and not released and legend_id is null and variant is null order by lb for update loop
@@ -2031,7 +2054,7 @@ end $$;
 create or replace function public.oc_town_jobs(p public.players) returns jsonb language plpgsql stable as $$
 declare cfg jsonb := oc_town_cfg(); today text := oc_town_day(); ppl text[]; i int; h bigint; npc text; sp record; n int; pay bigint; out jsonb := '[]'::jsonb; cand text[]; used text[] := '{}';
 begin
-  select array_agg(k order by k) into ppl from jsonb_object_keys(cfg -> 'people') k;
+  select array_agg(k order by k) into ppl from jsonb_object_keys(cfg -> 'people') k where (cfg -> 'people' -> k ->> 'far') is null;
   for i in 0 .. (cfg -> 'jobs' ->> 'n')::int - 1 loop
     h := abs(hashtext(p.pid::text || today || i::text));
     npc := ppl[1 + (h % array_length(ppl, 1))];
@@ -2090,7 +2113,7 @@ declare p public.players; cfg jsonb := oc_town_cfg() -> 'cabin'; it jsonb; n int
 begin
   p := oc_auth(p_pid, p_secret);
   it := cfg -> 'furni' -> p_id;
-  if it is null or coalesce((it ->> 'fest')::boolean, false) then perform oc_fail('Hank does not make that'); end if;
+  if it is null or coalesce((it ->> 'fest')::boolean, false) or coalesce((it ->> 'gift')::boolean, false) then perform oc_fail('Hank does not make that'); end if;
   if not (coalesce(p.town -> 'done', '[]'::jsonb) ? 'shop') then perform oc_fail('the workshop is not open yet'); end if;
   n := oc_cabin_owned(p.town, p_id);
   if n >= (cfg ->> 'maxEach')::int then perform oc_fail('you have plenty of those'); end if;
@@ -2196,7 +2219,7 @@ create or replace function public.town_ping(p_pid uuid, p_secret text, p_map tex
 declare p public.players; v_emote text := case when p_emote in ('wave', 'smile', 'fish', 'heart', 'thumb', 'laugh') then p_emote else null end;
 begin
   p := oc_auth(p_pid, p_secret);
-  if p_map not in ('harlow', 'cabin', 'baitshop', 'townhall', 'diner', 'museum', 'workshop', 'dam') then perform oc_fail('bad place'); end if;
+  if p_map not in ('harlow', 'cabin', 'baitshop', 'townhall', 'diner', 'museum', 'workshop', 'dam', 'woods') then perform oc_fail('bad place'); end if;
   insert into town_pos (pid, map, x, y, dir, emote, emote_at, at) values (p_pid, p_map, greatest(0, least(4000, p_x)), greatest(0, least(4000, p_y)), greatest(0, least(3, p_dir)), v_emote, case when v_emote is null then null else now() end, now())
     on conflict (pid) do update set map = excluded.map, x = excluded.x, y = excluded.y, dir = excluded.dir, at = now(),
       emote = coalesce(excluded.emote, case when town_pos.emote_at > now() - interval '5 seconds' then town_pos.emote end), emote_at = coalesce(excluded.emote_at, town_pos.emote_at);
@@ -2278,6 +2301,122 @@ begin
   if (it ->> 'item') is not null then perform oc_town_grant(p_pid, jsonb_build_object('item', it ->> 'item'));
   else t := oc_town_set(p_pid, 'furn', it ->> 'furn', to_jsonb(oc_cabin_owned(t, it ->> 'furn') + 1)); end if;
   return jsonb_build_object('fest', f, 'town', t, 'items', (select to_jsonb(pl.items) from players pl where pl.pid = p_pid));
+end $$;
+
+-- ---- meals, the bell and other help with your fishing ----
+-- players.town: "meal": {"id", "until"}, "bless": {"d": day rung, "until"}. How much help of one kind (in %) the player has right now.
+create or replace function public.oc_town_buff(p_town jsonb, p_kind text) returns numeric language sql stable as $$
+  select coalesce((select (oc_town_cfg() -> 'meals' -> (p_town -> 'meal' ->> 'id') -> 'buff' ->> p_kind)::numeric where (p_town -> 'meal' ->> 'until')::timestamptz > now()), 0)
+       + coalesce((select (oc_town_cfg() -> 'bell' -> 'buff' ->> p_kind)::numeric where (p_town -> 'bless' ->> 'until')::timestamptz > now()), 0) $$;
+
+-- Pick something that grows wild. Each spot once a day. players.town: "bag": {thing: how many}, "fg": {"d": day, "got": [spots]}
+create or replace function public.town_forage(p_pid uuid, p_secret text, p_spot text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg() -> 'forage'; sp jsonb; today text := oc_town_day(); fg jsonb; v_item text; have int; t jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  sp := cfg -> 'spots' -> p_spot;
+  if sp is null then perform oc_fail('nothing grows there'); end if;
+  if not (coalesce(p.town -> 'done', '[]'::jsonb) ? (sp ->> 1)) then perform oc_fail('you have not found the way there yet'); end if;
+  fg := case when p.town -> 'fg' ->> 'd' = today then p.town -> 'fg' else jsonb_build_object('d', today, 'got', '[]'::jsonb) end;
+  if fg -> 'got' ? p_spot then perform oc_fail('you already picked that today'); end if;
+  v_item := sp ->> 0; have := coalesce((p.town -> 'bag' ->> v_item)::int, 0);
+  if have >= (cfg ->> 'max')::int then perform oc_fail('you cannot carry any more of those'); end if;
+  fg := jsonb_set(fg, '{got}', (fg -> 'got') || to_jsonb(p_spot));
+  update players set town = jsonb_set(jsonb_set(town, '{fg}', fg), '{bag}', coalesce(town -> 'bag', '{}'::jsonb) || jsonb_build_object(v_item, have + 1)) where pid = p_pid returning town into t;
+  return jsonb_build_object('item', v_item, 'n', have + 1, 'town', t);
+end $$;
+
+-- Cook a meal: it uses up the fish (smallest first) and the wild things it needs, and helps your fishing for a while.
+create or replace function public.town_cook(p_pid uuid, p_secret text, p_meal text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg(); m jsonb; k text; ids bigint[]; allids bigint[] := '{}'; bag jsonb; t jsonb; v_until timestamptz;
+begin
+  p := oc_auth(p_pid, p_secret);
+  m := cfg -> 'meals' -> p_meal;
+  if m is null then perform oc_fail('nobody knows that recipe'); end if;
+  if (p.town -> 'h' -> 'rosa' ->> 't') is null then perform oc_fail('you have not met the cook yet'); end if;
+  if coalesce((p.town -> 'h' -> 'rosa' ->> 'p')::int, 0) < (m ->> 'hearts')::int * (cfg ->> 'heart')::int then perform oc_fail('Rosa has not taught you that one yet'); end if;
+  bag := coalesce(p.town -> 'bag', '{}'::jsonb);
+  for k in select jsonb_object_keys(coalesce(m -> 'bag', '{}'::jsonb)) loop
+    if coalesce((bag ->> k)::int, 0) < (m -> 'bag' ->> k)::int then perform oc_fail('you are missing something for that'); end if;
+    bag := bag || jsonb_build_object(k, (bag ->> k)::int - (m -> 'bag' ->> k)::int);
+  end loop;
+  for k in select jsonb_object_keys(coalesce(m -> 'fish', '{}'::jsonb)) loop
+    select array_agg(id) into ids from (select id from fish where pid = p_pid and species = k and not released and legend_id is null and variant is null order by lb limit (m -> 'fish' ->> k)::int for update) q;
+    if coalesce(array_length(ids, 1), 0) < (m -> 'fish' ->> k)::int then perform oc_fail('you do not have enough fish for that'); end if;
+    allids := allids || ids;
+  end loop;
+  delete from fish where id = any(allids);
+  v_until := now() + ((m ->> 'mins')::int * interval '1 minute');
+  update players set town = jsonb_set(jsonb_set(town, '{bag}', bag), '{meal}', jsonb_build_object('id', p_meal, 'until', v_until)) where pid = p_pid returning town into t;
+  return jsonb_build_object('meal', p_meal, 'until', v_until, 'used', to_jsonb(allids), 'town', t, 'now', now());
+end $$;
+
+-- ---- the mailbox ----
+-- players.town.mail: [letters opened]. Has the condition of a letter come true?
+create or replace function public.oc_mail_ready(p public.players, p_when jsonb) returns boolean language plpgsql stable as $$
+declare cfg jsonb := oc_town_cfg(); k text;
+begin
+  if p_when ? 'done' and not (coalesce(p.town -> 'done', '[]'::jsonb) ? (p_when ->> 'done')) then return false; end if;
+  if p_when ? 'hearts' then for k in select jsonb_object_keys(p_when -> 'hearts') loop
+    if coalesce((p.town -> 'h' -> k ->> 'p')::int, 0) < (p_when -> 'hearts' ->> k)::int * (cfg ->> 'heart')::int then return false; end if;
+  end loop; end if;
+  if p_when ? 'met' and (select count(*) from jsonb_each(coalesce(p.town -> 'h', '{}'::jsonb)) e where e.value ? 't') < (p_when ->> 'met')::int then return false; end if;
+  if p_when ? 'mus' and jsonb_array_length(coalesce(p.town -> 'mus', '[]'::jsonb)) < (p_when ->> 'mus')::int then return false; end if;
+  if p_when ? 'cabin' and coalesce((p.town -> 'cabin' ->> 'lvl')::int, 1) < (p_when ->> 'cabin')::int then return false; end if;
+  if p_when ? 'fin' and (p.town ->> 'fin') is null then return false; end if;
+  return true;
+end $$;
+create or replace function public.town_mail_open(p_pid uuid, p_secret text, p_id text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; letter jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  letter := oc_town_cfg() -> 'mail' -> p_id;
+  if letter is null then perform oc_fail('no such letter'); end if;
+  if coalesce(p.town -> 'mail', '[]'::jsonb) ? p_id then perform oc_fail('you have already opened that'); end if;
+  if not oc_mail_ready(p, coalesce(letter -> 'when', '{}'::jsonb)) then perform oc_fail('that letter has not come yet'); end if;
+  update players set town = jsonb_set(town, '{mail}', coalesce(town -> 'mail', '[]'::jsonb) || to_jsonb(p_id)) where pid = p_pid;
+  perform oc_town_grant(p_pid, coalesce(letter -> 'gift', '{}'::jsonb));
+  select * into p from players where pid = p_pid;
+  return jsonb_build_object('gift', coalesce(letter -> 'gift', '{}'::jsonb), 'town', p.town, 'coins', p.coins, 'items', to_jsonb(p.items));
+end $$;
+
+-- Small things the game remembers you have seen (the welcome to Harlow, your first walk in the woods).
+create or replace function public.town_seen(p_pid uuid, p_secret text, p_key text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if p_key not in ('intro', 'woods', 'dam', 'truth') then perform oc_fail('no such thing'); end if;
+  return jsonb_build_object('town', oc_town_set(p_pid, 'seen', p_key, 'true'::jsonb));
+end $$;
+
+-- ---- the end of the story ----
+-- The night on the lake: the boat has to be built and every one of your friends has to have said they are coming.
+create or replace function public.town_finale(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg(); f jsonb; k text;
+begin
+  p := oc_auth(p_pid, p_secret);
+  f := cfg -> 'finale';
+  if f is null then perform oc_fail('that part of the story is not written yet'); end if;
+  if (p.town ->> 'fin') is not null then perform oc_fail('you have already done that'); end if;
+  if not (coalesce(p.town -> 'done', '[]'::jsonb) ? (f ->> 'needs')) then perform oc_fail('the boat is not built yet'); end if;
+  for k in select jsonb_array_elements_text(f -> 'everyone') loop
+    if not (coalesce(p.town -> 'h' -> k -> 'e', '[]'::jsonb) @> to_jsonb((f ->> 'hearts')::int)) then perform oc_fail('not everyone is ready yet'); end if;
+  end loop;
+  update players set town = town || jsonb_build_object('fin', oc_town_day()) where pid = p_pid;
+  perform oc_town_grant(p_pid, coalesce(f -> 'reward', '{}'::jsonb));
+  select * into p from players where pid = p_pid;
+  return jsonb_build_object('reward', f -> 'reward', 'town', p.town, 'coins', p.coins, 'items', to_jsonb(p.items));
+end $$;
+-- Ring the bell on the beach: once a day, after the story is finished.
+create or replace function public.town_bell(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg() -> 'bell'; today text := oc_town_day(); v_until timestamptz; t jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if (p.town ->> 'fin') is null or cfg is null then perform oc_fail('there is no bell to ring yet'); end if;
+  if p.town -> 'bless' ->> 'd' = today then perform oc_fail('you already rang the bell today'); end if;
+  v_until := now() + ((cfg ->> 'mins')::int * interval '1 minute');
+  update players set town = jsonb_set(town, '{bless}', jsonb_build_object('d', today, 'until', v_until)) where pid = p_pid returning town into t;
+  return jsonb_build_object('until', v_until, 'town', t, 'now', now());
 end $$;
 
 -- ============ permissions ============

@@ -29,18 +29,27 @@ TW.PROJ={
   road:{blurb:'A fallen oak has blocked the road to the old dam since 2019. With the workshop\'s big saw and a few strong backs, Hank can clear it.',
     done:[['hank','Timber!'],[null,'The last section of the old oak rolls into the ditch. Beyond it the road climbs into the hills, green and silent.'],['hank','Nobody\'s been up to the dam in years. No reason to.'],['hank','Funny thing. There were fresh boot prints on the far side of that log. Going up.'],['hank','Somebody\'s been walking the dam road. And they didn\'t come through town.']]},
   fest:{blurb:'Harlow Days was the biggest weekend of the year: a fish fry, a parade and a derby. Mayor Finch still has the bunting. She needs fish for the fry, and money for everything else.',
-    done:[['opal','Eleven years. ELEVEN YEARS I have kept this bunting in my attic!'],[null,'She is already halfway up a ladder. Red and white flags snap out across the square.'],['opal','Harlow Days is back. Four festivals a year, one for every season.'],['opal','And you, my dear, are getting the first official jacket. Don\'t argue with the mayor.']]}
+    done:[['opal','Eleven years. ELEVEN YEARS I have kept this bunting in my attic!'],[null,'She is already halfway up a ladder. Red and white flags snap out across the square.'],['opal','Harlow Days is back. Four festivals a year, one for every season.'],['opal','And you, my dear, are getting the first official jacket. Don\'t argue with the mayor.']]},
+  trail:{blurb:'The old trail into Whisper Woods has grown over. Birdie Lark lives out there on her own, and nobody has seen her in town for years. Mayor Finch wants it cleared: money for tools, and fish to feed the volunteers.',
+    done:[['opal','Hold the ribbon, dear. No, higher. I only get to cut one of these every eleven years.'],[null,'The brambles are gone. A dirt trail runs west under the trees, dappled and quiet.'],['opal','Birdie Lark lives at the end of it. She knew your grandfather. She knew everybody\'s grandfather.'],['opal','Take her a trout. And mind the bees.']]},
+  boat:{blurb:'Your grandfather drew this boat in 1991 and never built her: wide and flat, with a two-ton winch and a padded cradle in the stern. Hank has the plans and the workshop. She needs seasoned timber, a great deal of money, and a crew fed on good fish.',
+    done:[['hank','Stand back. Mind the rollers.'],[null,'The workshop doors swing wide, and the whole town comes out to watch her go down to the harbor on logs, an inch at a time.'],['hank','Thirty years late. Exactly to the drawing. I didn\'t change a line.'],['silas','She needs a name before she touches the water. It\'s bad luck otherwise.'],['you','PROMISE.'],[null,'Silas nods slowly. Gus paints it on the bow himself, and the letters are almost straight.'],['hank','She\'s at the harbor dock when you want her. But not alone. Walt was clear about that.']]}
 };
 
 /* ---------- one project ---------- */
 function prog(id){ var pr=D.TOWN.projects[id], b=(st().b||{})[id]||{}, need=0, have=0; Object.keys(pr.fish).forEach(function(k){ need+=pr.fish[k]; have+=Math.min(pr.fish[k],b[k]||0); }); need+=1; have+=Math.min(1,(b.$||0)/pr.coins); return have/need; }
 function locked(id){ return (D.TOWN.projects[id].needs||[]).filter(function(d){ return !TW.fixed(d); }); }
+/* friends a project needs first: the ones who do not know you well enough yet */
+function strangers(id){ var hs=D.TOWN.projects[id].hearts||{}; return Object.keys(hs).filter(function(k){ return TW.hearts(k)<hs[k]; }); }
+/* some projects are not on the board until you have heard about them */
+function known(id){ return id!=='boat'||TW.fixed('boat')||((TW.friend('hank')||{}).e||[]).indexOf(6)>=0; }
 TW.ruin=function(id){ var pr=D.TOWN.projects[id]; if(!pr) return; if(TW.fixed(id)){ return TW.say(null,'That is all finished.'); }
   TW.panel(pr.name.toUpperCase(),function(body){ render(body,id); }); };
-function render(body,id){ var g=G(), pr=D.TOWN.projects[id], b=(st().b||{})[id]||{}, lk=locked(id), have=bucket(), give=[];
+function render(body,id){ var g=G(), pr=D.TOWN.projects[id], b=(st().b||{})[id]||{}, lk=locked(id), sg=strangers(id), have=bucket(), give=[];
   body.innerHTML='';
   var head=el('div','proj-head'), face=el('div','ic face'); face.appendChild(T.portrait(TW.NPC[pr.who].look)); head.appendChild(face); head.appendChild(el('div',null,'<div class="sub" style="color:var(--ice)">'+esc(TW.PROJ[id].blurb)+'</div>')); body.appendChild(head);
   if(lk.length){ body.appendChild(el('div','derby-box','<b style="color:var(--gold)">NOT YET.</b> First: '+lk.map(function(d){ return esc(D.TOWN.projects[d].name); }).join(', ')+'.')); }
+  if(sg.length){ body.appendChild(el('div','derby-box','<b style="color:var(--gold)">NOT YET.</b> This needs friends: '+sg.map(function(k){ return esc(first(k))+' at '+pr.hearts[k]+' hearts'; }).join(', ')+'.')); lk=lk.concat(sg); }
   var ul=el('ul','rows proj-list');
   Object.keys(pr.fish).forEach(function(k){ var sp=D.SP_BY_ID[k], got=b[k]||0, need=pr.fish[k], mine=have.filter(function(f){ return f.sp===k&&!f.variant; }).sort(function(a,c){ return a.lb-c.lb; }), can=Math.min(need-got,mine.length);
     mine.slice(0,can).forEach(function(f){ give.push(f.id); });
@@ -54,9 +63,9 @@ function render(body,id){ var g=G(), pr=D.TOWN.projects[id], b=(st().b||{})[id]|
   var fb=btn('pbtn gold','GIVE '+give.length+' FISH',function(){ send(give,0); }); fb.disabled=!give.length||!!lk.length; row.appendChild(fb);
   var cb=btn('pbtn gold','GIVE '+D.money(Math.min(left,g.s.coins)),function(){ send([],Math.min(left,g.s.coins)); }); cb.disabled=left<=0||g.s.coins<=0||!!lk.length; row.appendChild(cb);
   body.appendChild(row);
-  var rw=pr.reward||{}, it=rw.item&&D.ITEM_BY_ID[rw.item]; body.appendChild(el('p','note','When it is finished: '+(it?'you get the '+esc(it.name)+'. ':rw.coins?D.money(rw.coins)+' thank-you. ':'')+esc(PERK[id])));
+  var rw=pr.reward||{}, it=rw.item&&D.ITEM_BY_ID[rw.item]; body.appendChild(el('p','note','When it is finished: '+(it?'you get the '+esc(it.name)+'. ':rw.coins?D.money(rw.coins)+' thank-you. ':'')+esc(PERK[id]||'')));
 }
-var PERK={diner:'The diner opens, and Rosa moves her cooking indoors.',museum:'The museum opens and starts buying one of every fish for twice its price.',shop:'The workshop opens. Hank can then take on the lighthouse and the dam road.',light:'The lighthouse shines over the harbor every night.',road:'The road to the old dam opens.',fest:'Harlow holds a festival every season again.'};
+var PERK={trail:'The trail to Whisper Woods opens: berries, mushrooms and herbs to pick, and someone new to meet.',boat:'The boat waits at the harbor dock. When everyone is ready, she can go out.',diner:'The diner opens, and Rosa moves her cooking indoors.',museum:'The museum opens and starts buying one of every fish for twice its price.',shop:'The workshop opens. Hank can then take on the lighthouse and the dam road.',light:'The lighthouse shines over the harbor every night.',road:'The road to the old dam opens.',fest:'Harlow holds a festival every season again.'};
 function finished(id,r){ var g=G(); TW.closePanel(); var pr=D.TOWN.projects[id];
   TW.fade=0; TW.busy=true; TW.fadeDir=1; TW.afterFade=function(){ TW.rebuild(); TW.fadeDir=-1; TW.busy=false;
     setTimeout(function(){ TW.scene(TW.PROJ[id].done).then(function(){ var rw=r.reward||{}, it=rw.item&&D.ITEM_BY_ID[rw.item]; g.toast(pr.name+': DONE!'+(it?' You got the '+it.name+'.':rw.coins?' You got '+D.money(rw.coins)+'.':''),4200,'good'); if(root.NATIVE) root.NATIVE.buzz('big'); }); },450); }; }
@@ -65,10 +74,11 @@ function finished(id,r){ var g=G(); TW.closePanel(); var pr=D.TOWN.projects[id];
 var tab='jobs', jobs=null;
 TW.board=function(){ TW.panel('NOTICE BOARD',function(body){ board(body); }); };
 function board(body){ var g=G(); body.innerHTML='';
-  var tabs=el('div','tabs'); [['jobs','JOBS TODAY'],['proj','TOWN PROJECTS'],['news','NEWS']].forEach(function(t){ var b=btn(null,t[1],function(){ if(t[0]==='news'){ TW.closePanel(); UI.open('newsOv'); return; } tab=t[0]; board(body); }); b.setAttribute('aria-pressed',String(tab===t[0])); tabs.appendChild(b); }); body.appendChild(tabs);
+  var tabs=el('div','tabs'); [['jobs','JOBS TODAY'],['proj','TOWN PROJECTS'],['fest','FESTIVALS'],['news','NEWS']].forEach(function(t){ var b=btn(null,t[1],function(){ if(t[0]==='news'){ TW.closePanel(); UI.open('newsOv'); return; } tab=t[0]; board(body); }); b.setAttribute('aria-pressed',String(tab===t[0])); tabs.appendChild(b); }); body.appendChild(tabs);
+  if(tab==='fest'){ TW.festTab(body); return; }
   if(tab==='proj'){ var ul=el('ul','rows');
-    Object.keys(D.TOWN.projects).forEach(function(id){ var pr=D.TOWN.projects[id], done=TW.fixed(id), lk=locked(id), pc=Math.round(prog(id)*100), li=el('li','row'+(done?' dim':'')), face=el('div','ic face'); face.appendChild(T.portrait(TW.NPC[pr.who].look)); li.appendChild(face);
-      li.appendChild(el('div',null,'<div class="nm">'+esc(pr.name)+'</div>'+(done?'<div class="sub"><b style="color:var(--sonar)">FINISHED</b></div>':lk.length?'<div class="sub">Needs first: '+lk.map(function(d){ return esc(D.TOWN.projects[d].name); }).join(', ')+'</div>':'<div class="club-bar"><span style="width:'+pc+'%"></span></div><div class="sub">'+pc+'% · asked for by '+esc(first(pr.who))+'</div>')));
+    Object.keys(D.TOWN.projects).filter(known).forEach(function(id){ var pr=D.TOWN.projects[id], done=TW.fixed(id), lk=locked(id).map(function(d){ return D.TOWN.projects[d].name; }).concat(strangers(id).map(function(k){ return first(k)+' at '+pr.hearts[k]+' hearts'; })), pc=Math.round(prog(id)*100), li=el('li','row'+(done?' dim':'')), face=el('div','ic face'); face.appendChild(T.portrait(TW.NPC[pr.who].look)); li.appendChild(face);
+      li.appendChild(el('div',null,'<div class="nm">'+esc(pr.name)+'</div>'+(done?'<div class="sub"><b style="color:var(--sonar)">FINISHED</b></div>':lk.length?'<div class="sub">Needs first: '+lk.map(esc).join(', ')+'</div>':'<div class="club-bar"><span style="width:'+pc+'%"></span></div><div class="sub">'+pc+'% · asked for by '+esc(first(pr.who))+'</div>')));
       var b=btn('pbtn'+(done||lk.length?'':' gold'),done?'DONE':'LOOK',function(){ TW.ruin(id); }); b.disabled=done; li.appendChild(b); ul.appendChild(li); });
     body.appendChild(el('p','note','Harlow has seen better days. Bring fish and coins to put it back together, one building at a time.')); body.appendChild(ul); return; }
   body.appendChild(el('p','note','Three small jobs a day. Each one pays well and makes you a better friend of whoever asked. New jobs every morning (Harlow time).'));
