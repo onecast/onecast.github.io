@@ -392,6 +392,8 @@ create table if not exists public.club_scores (
 create index if not exists club_scores_club on public.club_scores (club, week);
 create table if not exists public.club_weeks (week text primary key, results jsonb not null default '[]', awarded_at timestamptz not null default now());
 alter table public.players add column if not exists chat_muted boolean not null default false;
+-- Harlow: everything about one player's town (friendships, what they have rebuilt, their cabin) lives in one JSON value
+alter table public.players add column if not exists town jsonb not null default '{}'::jsonb;
 alter table public.reports add column if not exists note text;
 
 -- Lock everything down. The website only gets the functions.

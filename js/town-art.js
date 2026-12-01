@@ -191,7 +191,8 @@ var HAT_F={
   crown:["............","...Y.YY.Y...","...YYYYYY...","...yJyyUy..."], champ:["............","....BBBB....","...BBYYBB...","..bbbbbbbb.."], devcrown:[".C...CC...C.",".CC.CCCC.CC.","..YYYYYYYY..","..YJYYYYJY.."],
   witch:[".....RR.....","....RRRR....","...YYYYYY...",".rrrRRRRrrr."], pumpkin:[".....g......","...RRRRRR...","..RkRRRRkR..","..RRkkkkRR.."],
   short:["............","............","....HHHH....","...HHHHHH..."], long:["............","............","....HHHH....","..HHHHHHHH.."], bun:["............",".....HH.....","....HHHH....","...HHHHHH..."], bald:["............","............","............","....SSSS...."],
-  chef:["...WWWWWW...","...WWWWWW...","....WWWW....","...WWWWWW..."], hood:["............","....OOOO....","...OOOOOO...","..OOOOOOOO.."]
+  chef:["...WWWWWW...","...WWWWWW...","....WWWW....","...WWWWWW..."], hood:["............","....OOOO....","...OOOOOO...","..OOOOOOOO.."],
+  goggles:["............","....RRRR....","...RRRRRR...","...CYCCYC..."]
 };
 var HAT_S={ short:["............","............","...HHHHH....","..HHHHHH...."], long:["............","............","...HHHHH....","..HHHHHH...."], bun:["............",".HH.........","..HHHHH.....","..HHHHHH...."], bald:["............","............","............","....SSSS...."],
   chef:["...WWWWWW...","...WWWWWW...","....WWWW....","...WWWWWW..."], hood:["............","...OOOOO....","..OOOOOOO...","..OOOOOOO..."] };

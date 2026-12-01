@@ -410,6 +410,20 @@ D.GEAR=[
 
 /* ---------- The weekend derby. Every Saturday and Sunday (US Eastern time) one Home waters fish is featured;
    the biggest one caught that weekend wins. Everyone who enters gets a little something. ---------- */
+/* Harlow, the town. Friendship: every villager has up to 10 hearts (heart = points per heart). Talking once a day and
+   giving a fish once a day earn points; what a fish is worth depends on that villager's taste, and a big one counts 1.5x.
+   events: the reward for the story scene at that many hearts. The scenes themselves are in js/town-people.js. */
+D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:45,ok:20,dislike:-20,hate:-40},big:1.5,bigAt:0.6,
+ people:{
+  opal:{love:['rainbow','brook','crappie'],like:['brown','perch','pumpkinseed','kokanee','walleye','atlanticsalmon'],dislike:['carp','bowfin'],hate:['bullshark','longnosegar'],events:{2:{coins:500},4:{item:'coat_harlow'},6:{coins:5000}}},
+  gus:{love:['channel','flathead','bluecat'],like:['carp','bowfin','drum','walleye','vundu','wels','redtail'],dislike:['rainbow','brook','pumpkinseed'],hate:['pinfish'],events:{2:{coins:500},4:{item:'hat_gus'},6:{coins:5000}}},
+  rosa:{love:['walleye','perch','flounder'],like:['crappie','bluegill','striper','rainbow','snapper','halibut','pompano','reddrum','cod'],dislike:['carp','gar','longnosegar','spottedgar'],hate:['bowfin','bullshark'],events:{2:{coins:500},4:{item:'hat_chef'},6:{coins:5000}}},
+  mae:{love:['bowfin','longnosegar','lakesturgeon','whitesturgeon','arapaima','sixgill'],like:['spottedgar','gar','floridagar','muskie','pike','eel','burbot','icefish','notothen','greenlandshark'],dislike:['carp','northernsnakehead'],hate:[],events:{2:{coins:500},4:{item:'coat_lab'},6:{coins:5000}}},
+  rex:{love:['largemouth','muskie','marlin','tarpon'],like:['smallmouth','spotted','striper','pike','peacock','gt','bluefin'],dislike:['perch','pumpkinseed','chub'],hate:['bluegill'],events:{2:{coins:500},4:{item:'hat_rex'},6:{coins:5000}}},
+  juno:{love:['spottedgar','eel','sculpin','piranha','icefish'],like:['bowfin','longnosegar','bullshark','carp','chub','pinfish','payara','goliathtiger','tigerfish'],dislike:['rainbow','brown'],hate:['walleye'],events:{2:{coins:500},4:{item:'hat_juno'},6:{coins:5000}}},
+  silas:{love:['striper','bluefish','tarpon','halibut'],like:['flounder','reddrum','spanish','pompano','sheepshead','cod','snapper','mahi','wahoo','yellowfin'],dislike:['bluegill','pumpkinseed','crappie'],hate:['carp'],events:{2:{coins:500},4:{item:'coat_pea'},6:{coins:5000}}},
+  hank:{love:['smallmouth','brown','pike'],like:['walleye','perch','channel','laketrout','chinook','coho'],dislike:['pinfish','spot'],hate:['bullshark'],events:{2:{coins:500},4:{item:'pants_work'},6:{coins:5000}}}
+ }};
 /* Clubs and the Lodge. max = members per club; create = cost to start one; lodge = coins to build each level (level N: fish sell
    N% higher and bites come N% sooner for every member); prizes = coins each scoring member of the top 3 clubs wins every week;
    minPts = pounds a member must score that week to share the prize; fishCap = the most one fish can score. */
@@ -457,6 +471,15 @@ D.ITEMS=[
  {id:'hat_pumpkin',slot:'hat',name:'Pumpkin head',price:650,event:'halloween',hat:'pumpkin',c:{R:'#F07A1A',k:'#2A1206',g:'#3A7A2A'}},
  {id:'hat_derby',slot:'hat',name:'Derby Champion cap',price:0,prize:true,hat:'champ',c:{B:'#C8302A',Y:'#FFC94A',b:'#7A1A16'}},
  {id:'hat_founder',slot:'hat',name:'Founder cap',price:0,prize:true,hat:'champ',c:{B:'#0A1530',Y:'#9FD3F2',b:'#14294C'}},
+ /* gifts from the people of Harlow (you can't buy these) */
+ {id:'hat_gus',slot:'hat',name:'Bait shop cap',price:0,prize:true,hat:'cap',c:{R:'#3A6E3A',W:'#F4F4F4',C:'#F0E6D2',r:'#FFC94A'}},
+ {id:'hat_chef',slot:'hat',name:'Chef hat',price:0,prize:true,hat:'chef',c:{W:'#F4F4F4'}},
+ {id:'hat_rex',slot:'hat',name:'Rex\'s lucky cap',price:0,prize:true,hat:'champ',c:{B:'#1B1B24',Y:'#E5484D',b:'#E5484D'}},
+ {id:'hat_juno',slot:'hat',name:'Inventor goggles',price:0,prize:true,hat:'goggles',c:{R:'#6A4A2A',C:'#3A3E48',Y:'#9FD3F2'}},
+ {id:'coat_harlow',slot:'coat',name:'Harlow windbreaker',price:0,prize:true,c:{O:'#2E7D5A',o:'#1E5A40',G:'#FFC94A'}},
+ {id:'coat_lab',slot:'coat',name:'Lab coat',price:0,prize:true,c:{O:'#F4F4F4',o:'#C8D0D8',G:'#2B2F3A'}},
+ {id:'coat_pea',slot:'coat',name:'Captain\'s peacoat',price:0,prize:true,c:{O:'#1E2C4A',o:'#141E34',G:'#FFC94A'}},
+ {id:'pants_work',slot:'pants',name:'Work overalls',price:0,prize:true,c:{P:'#3A5A8A',p:'#2A4266'}},
  {id:'coat_orange',slot:'coat',name:'Orange parka',price:0,c:{O:'#E8732A',o:'#B5521A',G:'#2B2F3A'}},
  {id:'coat_dev',slot:'coat',name:'Dev jacket',price:0,prize:true,dev:true,c:{O:'#0E1322',o:'#3CF0FF',G:'#FFC94A'}},
  {id:'coat_vampire',slot:'coat',name:'Vampire cape',price:550,event:'halloween',c:{O:'#151018',o:'#8A1020',G:'#C8202A'}},

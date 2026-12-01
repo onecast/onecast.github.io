@@ -291,7 +291,9 @@ A.HAT_ROWS={
   champ:["............","....BBBB....","...BBYYBB...","...BBBBBBbb."],
   devcrown:[".C...C...C..",".CC.CCC.CC..","..YYYYYYYY..","..YJYYYYJY.."],
   witch:["......RR....",".....RRR....","....YYYYY...",".rrrRRRRRrr."],
-  pumpkin:[".....g......","...RRRRRR...","..RkRRRRkR..","..RRkkkkRR.."]
+  pumpkin:[".....g......","...RRRRRR...","..RkRRRRkR..","..RRkkkkRR.."],
+  chef:["...WWWWWW...","...WWWWWW...","....WWWW....","...WWWWWW..."],
+  goggles:["............","....RRRR....","...RRRRRR...","...CCCYCY..."]
 };
 A.BODY=["...SSSSSE...","...SSSSSS...","....SSSS....","..OOOOOOO...",".OOOOOOOOO..",".OOOOOOOOOGG",".oOOOOOOO...",".oOOOOOOO...","..PPPPPPP...","..PPPPPPPPP.","..BBBB..PPP.","..bBBB..PPP.","..bBBB..KKK.","..bBBB..KKKK"];
 function setCh(s,i,c){ return s.slice(0,i)+c+s.slice(i+1); }

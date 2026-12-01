@@ -85,7 +85,7 @@ var talk=null;
 TW.say=function(who,lines){ if(typeof lines==='string') lines=[lines]; endTalk(true);
   return new Promise(function(res){ talk={who:who,lines:lines.slice(),i:0,shown:0,res:res,picked:null}; TW.talking=true; TW.path=null; TW.keys={}; joy=null;
     var box=$('townTalk'), p=$('talkFace'); p.innerHTML=''; if(who&&who.look){ p.appendChild(T.portrait(who.look)); p.hidden=false; } else p.hidden=true;
-    $('talkName').textContent=who?(who.name||who):''; $('talkName').hidden=!who; box.hidden=false; $('townAct').hidden=true; line(); }); };
+    $('talkName').textContent=who?(who.name||who):''; if(who&&who.html){ var sp=document.createElement('span'); sp.className='tt-sub'; sp.innerHTML=who.html; $('talkName').appendChild(sp); } $('talkName').hidden=!who; box.hidden=false; $('townAct').hidden=true; line(); }); };
 function line(){ var l=talk.lines[talk.i]; talk.text=typeof l==='string'?l:l.t; talk.pick=(typeof l==='object'&&l.pick)||null; talk.shown=0; $('talkPick').innerHTML=''; $('talkMore').hidden=true; $('talkText').textContent=''; }
 function talkTick(dt){ if(!talk) return; if(talk.shown<talk.text.length){ talk.shown=Math.min(talk.text.length,talk.shown+dt*60); $('talkText').textContent=talk.text.slice(0,Math.floor(talk.shown)); if(talk.shown>=talk.text.length) shownAll(); } }
 function shownAll(){ talk.shown=talk.text.length; $('talkText').textContent=talk.text;
@@ -98,10 +98,10 @@ TW.endTalk=endTalk;
 
 /* ---------- input ---------- */
 function typing(){ var a=document.activeElement; return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'); }
-function idle(){ return TW.on&&!TW.busy&&!TW.talking&&!UI.anyOpen()&&$('confirmOv').hidden&&$('nameOv').hidden; }
+function idle(){ return TW.on&&!TW.busy&&!TW.talking&&!TW.busyPanel&&!UI.anyOpen()&&$('confirmOv').hidden&&$('nameOv').hidden; }
 function bind(){
   root.addEventListener('resize',function(){ if(TW.on) resize(); });
-  root.addEventListener('keydown',function(e){ if(!TW.on||typing()||UI.anyOpen()) return; var k=e.key.toLowerCase();
+  root.addEventListener('keydown',function(e){ if(!TW.on||typing()||UI.anyOpen()) return; if(TW.busyPanel){ if(e.key==='Escape') TW.closePanel(); return; } var k=e.key.toLowerCase();
     if(TW.talking){ if(k===' '||k==='enter'||k==='e'){ e.preventDefault(); if(!e.repeat) next(); } return; }
     if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].indexOf(k)>=0){ TW.keys[k]=true; TW.path=null; TW.goal=null; e.preventDefault(); }
     else if((k==='e'||k===' '||k==='enter')&&!e.repeat){ e.preventDefault(); use(); } });

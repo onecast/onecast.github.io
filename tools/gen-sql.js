@@ -24,6 +24,7 @@ out.push('insert into legend_presets (spot,name,species,tier,lb,bait,period,min_
 out.push('insert into config (k,v) values (\'events\','+j(D.EVENTS)+') on conflict (k) do update set v=excluded.v;');
 out.push('insert into config (k,v) values (\'derby\','+j(D.DERBY)+') on conflict (k) do update set v=excluded.v;');
 out.push('insert into config (k,v) values (\'clubs\','+j(D.CLUBS)+') on conflict (k) do update set v=excluded.v;');
+out.push('insert into config (k,v) values (\'town\','+j(D.TOWN)+') on conflict (k) do update set v=excluded.v;');
 out.push("update derbies d set species = (select v -> 'special' -> d.key ->> 'sp' from config where k = 'derby') where not awarded and (select v -> 'special' -> d.key ->> 'sp' from config where k = 'derby') is not null;");
 // what the iPhone app 1.1 doesn't know; a new spot shows there as the first older spot in its region
 out.push(D.APP12.spots.map(id=>{ const s=D.SPOT_BY_ID[id], old=x=>x.region===s.region&&D.APP12.spots.indexOf(x.id)<0, fb=D.SPOTS.find(x=>old(x)&&x.method===s.method)||D.SPOTS.find(old)||D.SPOT_BY_ID.basslake; return `update spots set app_min='1.2', app_fallback=${q(fb.id)} where id=${q(id)};`; }).join('\n'));

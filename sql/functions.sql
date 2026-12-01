@@ -303,7 +303,7 @@ begin
     'friends', fr, 'trades', tr, 'legendsHere', lg, 'blocked', oc_block_list(p.pid),
     'season', jsonb_build_object('key', season, 'endsAt', (date_trunc('month', now() at time zone 'UTC') + interval '1 month') at time zone 'UTC'),
     'newsId', (select max(id) from news),
-    'crew', oc_crew_json(p.pid), 'club', oc_club_mini(p.pid),
+    'crew', oc_crew_json(p.pid), 'club', oc_club_mini(p.pid), 'town', p.town, 'townDay', oc_town_day(),
     'now', now());
   return oc_app_state(st);
 end $$;
@@ -1883,6 +1883,73 @@ begin
   end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'motto', c.motto, 'lodge', c.lodge, 'open', c.open, 'members', (select count(*) from club_members m where m.club = c.id),
       'msgs', (select count(*) from club_chat h where h.club = c.id and h.kind = 'say'), 'lastMsg', (select max(at) from club_chat h where h.club = c.id and h.kind = 'say')) order by c.id desc), '[]'::jsonb) from clubs c);
+end $$;
+
+-- ============ Harlow, the town ============
+-- players.town: {"h": {"gus": {"p": points, "t": last day talked, "g": last day gifted, "e": [hearts of scenes seen], "k": {species: taste}}}, ...}
+create or replace function public.oc_town_cfg() returns jsonb language sql stable as $$ select coalesce((select v from config where k = 'town'), '{}'::jsonb) $$;
+create or replace function public.oc_town_day() returns text language sql stable as $$
+  select to_char(now() at time zone coalesce(oc_town_cfg() ->> 'tz', 'America/New_York'), 'YYYY-MM-DD') $$;
+create or replace function public.oc_town_set(p_pid uuid, p_key text, p_sub text, p_val jsonb) returns jsonb language plpgsql as $$
+declare t jsonb;
+begin
+  update players set town = jsonb_set(town, array[p_key], coalesce(town -> p_key, '{}'::jsonb) || jsonb_build_object(p_sub, p_val)) where pid = p_pid returning town into t;
+  return t;
+end $$;
+
+-- Say hello. The first talk each day (Harlow time) earns a little friendship.
+create or replace function public.town_talk(p_pid uuid, p_secret text, p_npc text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg(); h jsonb; today text := oc_town_day(); gain int := 0; top int; t jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if not (coalesce(cfg -> 'people', '{}'::jsonb) ? p_npc) then perform oc_fail('nobody by that name lives here'); end if;
+  h := coalesce(p.town -> 'h' -> p_npc, '{}'::jsonb); top := (cfg ->> 'heart')::int * (cfg ->> 'maxHearts')::int;
+  if h ->> 't' is distinct from today then
+    gain := (cfg ->> 'talk')::int;
+    h := h || jsonb_build_object('p', least(top, coalesce((h ->> 'p')::int, 0) + gain), 't', today);
+  end if;
+  t := oc_town_set(p_pid, 'h', p_npc, h);
+  return jsonb_build_object('gain', gain, 'town', t, 'day', today);
+end $$;
+
+-- Give someone a fish from your bucket. One gift per person per day. What it earns depends on their taste.
+create or replace function public.town_gift(p_pid uuid, p_secret text, p_npc text, p_fish bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg(); ppl jsonb; h jsonb; f public.fish; today text := oc_town_day(); taste text; gain int; big boolean := false; top int; t jsonb; mx numeric;
+begin
+  p := oc_auth(p_pid, p_secret);
+  ppl := cfg -> 'people' -> p_npc;
+  if ppl is null then perform oc_fail('nobody by that name lives here'); end if;
+  h := coalesce(p.town -> 'h' -> p_npc, '{}'::jsonb);
+  if h ->> 'g' = today then perform oc_fail('you already gave them a gift today'); end if;
+  select * into f from fish where id = p_fish and pid = p_pid and not released for update;
+  if f.id is null then perform oc_fail('that fish is not in your bucket'); end if;
+  if f.legend_id is not null then perform oc_fail('a legend is too special to give away'); end if;
+  taste := case when ppl -> 'love' ? f.species then 'love' when ppl -> 'like' ? f.species then 'like' when ppl -> 'hate' ? f.species then 'hate' when ppl -> 'dislike' ? f.species then 'dislike' else 'ok' end;
+  gain := (cfg -> 'gift' ->> taste)::int;
+  select max_lb into mx from species where id = f.species;
+  if gain > 0 and mx is not null and f.lb >= mx * (cfg ->> 'bigAt')::numeric then gain := round(gain * (cfg ->> 'big')::numeric); big := true; end if;
+  top := (cfg ->> 'heart')::int * (cfg ->> 'maxHearts')::int;
+  h := h || jsonb_build_object('p', greatest(0, least(top, coalesce((h ->> 'p')::int, 0) + gain)), 'g', today, 'k', coalesce(h -> 'k', '{}'::jsonb) || jsonb_build_object(f.species, taste));
+  delete from fish where id = f.id;
+  t := oc_town_set(p_pid, 'h', p_npc, h);
+  return jsonb_build_object('taste', taste, 'gain', gain, 'big', big, 'sp', f.species, 'town', t);
+end $$;
+
+-- A friendship scene has played: mark it seen and hand over its reward. Each scene pays once.
+create or replace function public.town_event(p_pid uuid, p_secret text, p_npc text, p_hearts int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg(); ev jsonb; h jsonb; t jsonb; v_coins bigint; v_item text;
+begin
+  p := oc_auth(p_pid, p_secret);
+  ev := cfg -> 'people' -> p_npc -> 'events' -> (p_hearts::text);
+  if ev is null then perform oc_fail('no such scene'); end if;
+  h := coalesce(p.town -> 'h' -> p_npc, '{}'::jsonb);
+  if coalesce((h ->> 'p')::int, 0) < p_hearts * (cfg ->> 'heart')::int then perform oc_fail('you are not close enough friends yet'); end if;
+  if coalesce(h -> 'e', '[]'::jsonb) @> to_jsonb(p_hearts) then perform oc_fail('you have already seen that'); end if;
+  v_coins := coalesce((ev ->> 'coins')::bigint, 0); v_item := ev ->> 'item';
+  if v_item is not null and not exists (select 1 from items i where i.id = v_item) then v_item := null; end if;
+  update players pl set coins = pl.coins + v_coins, items = case when v_item is not null and not (v_item = any(pl.items)) then array_append(pl.items, v_item) else pl.items end where pl.pid = p_pid;
+  t := oc_town_set(p_pid, 'h', p_npc, h || jsonb_build_object('e', coalesce(h -> 'e', '[]'::jsonb) || to_jsonb(p_hearts)));
+  return jsonb_build_object('coins', p.coins + v_coins, 'gotCoins', v_coins, 'item', v_item, 'items', (select to_jsonb(pl.items) from players pl where pl.pid = p_pid), 'town', t);
 end $$;
 
 -- ============ permissions ============

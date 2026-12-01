@@ -815,5 +815,39 @@ console.log('clubs and the Lodge');
   ok(rpc('delete_account',[X.pid,X.secret,'DELETE']).ok&&+sql(`select count(*) from clubs where id=${cid2}`)===0,'deleting your account takes you out of your club');
 }
 
+console.log('Harlow: friendship, gifts and scenes');
+{
+  const mk=(n)=>{ const P={pid:uuid(),secret:'t'.repeat(10)+uuid().replace(/-/g,'').slice(0,20)}; rpc('login',[P.pid,P.secret,n]); sql(`update players set coins=1000 where pid='${P.pid}'`); return P; };
+  const P=mk('Townie'), fish=(sp,lb,extra)=>+sql(`insert into fish (pid,species,lb,inches,bait,spot,period,caught_by${extra?','+extra[0]:''}) values ('${P.pid}','${sp}',${lb},20,'worm','basslake','day','${P.pid}'${extra?','+extra[1]:''}) returning id`).split('\n')[0];
+  const pts=n=>+sql(`select coalesce((town->'h'->'${n}'->>'p')::int,0) from players where pid='${P.pid}'`);
+  ok(JSON.stringify(rpc('get_state',[P.pid,P.secret]).town)==='{}'&&/^\d{4}-\d\d-\d\d$/.test(rpc('get_state',[P.pid,P.secret]).townDay),'a new player has an empty town and gets the Harlow day');
+  let r=rpc('town_talk',[P.pid,P.secret,'gus']); ok(r.gain===20&&pts('gus')===20,'first hello of the day: +20');
+  r=rpc('town_talk',[P.pid,P.secret,'gus']); ok(r.gain===0&&pts('gus')===20,'talking again the same day adds nothing');
+  ok(rpc('town_talk',[P.pid,P.secret,'nobody']).error==='nobody by that name lives here','only real villagers');
+  // gifts
+  r=rpc('town_gift',[P.pid,P.secret,'gus',fish('channel',3)]); ok(r.taste==='love'&&r.gain===80&&pts('gus')===100&&+sql(`select count(*) from fish where pid='${P.pid}'`)===0,'Gus loves catfish: +80 and the fish is gone');
+  ok(r.town.h.gus.k.channel==='love','you remember what he thought of it');
+  ok(rpc('town_gift',[P.pid,P.secret,'gus',fish('channel',3)]).error==='you already gave them a gift today','one gift a day each');
+  sql(`update players set town=jsonb_set(town,'{h,gus,g}','"2020-01-01"') where pid='${P.pid}'`);
+  r=rpc('town_gift',[P.pid,P.secret,'gus',fish('rainbow',2)]); ok(r.taste==='dislike'&&r.gain===-20&&pts('gus')===80,'he does not care for trout: -20');
+  const big=+sql(`select max_lb from species where id='walleye'`);
+  r=rpc('town_gift',[P.pid,P.secret,'rosa',fish('walleye',big*0.7)]); ok(r.taste==='love'&&r.big===true&&r.gain===120,'a big one counts 1.5x');
+  r=rpc('town_gift',[P.pid,P.secret,'mae',fish('bluegill',0.5)]); ok(r.taste==='ok'&&r.gain===20,'a fish they have no opinion on: +20');
+  r=rpc('town_gift',[P.pid,P.secret,'rex',fish('bluegill',0.5)]); ok(r.taste==='hate'&&pts('rex')===0,'friendship never goes below zero');
+  const lid=sql(`select id from legends limit 1`); const lf=fish('largemouth',9,['legend_id',lid]);
+  ok(rpc('town_gift',[P.pid,P.secret,'silas',lf]).error==='a legend is too special to give away','legends cannot be given away');
+  const other=mk('Other'); ok(rpc('town_gift',[other.pid,other.secret,'silas',lf]).error==='that fish is not in your bucket','only your own fish');
+  // scenes
+  ok(rpc('town_event',[P.pid,P.secret,'gus',2]).error==='you are not close enough friends yet','scenes need enough hearts');
+  sql(`update players set town=jsonb_set(town,'{h,gus,p}','1000') where pid='${P.pid}'`);
+  r=rpc('town_event',[P.pid,P.secret,'gus',2]); ok(r.gotCoins===500&&r.coins===1500&&r.town.h.gus.e[0]===2,'2 hearts with Gus: his scene pays $500');
+  ok(rpc('town_event',[P.pid,P.secret,'gus',2]).error==='you have already seen that','each scene pays once');
+  r=rpc('town_event',[P.pid,P.secret,'gus',4]); ok(r.item==='hat_gus'&&r.items.includes('hat_gus')&&rpc('get_state',[P.pid,P.secret]).items.includes('hat_gus'),'4 hearts: he gives you his bait shop cap');
+  ok(rpc('town_event',[P.pid,P.secret,'gus',3]).error==='no such scene','no scene at 3 hearts');
+  sql(`update players set town=jsonb_set(town,'{h,gus,p}','99999') where pid='${P.pid}'`); sql(`update players set town=jsonb_set(town,'{h,gus,t}','"2020-01-01"') where pid='${P.pid}'`);
+  rpc('town_talk',[P.pid,P.secret,'gus']); ok(pts('gus')===2500,'friendship tops out at 10 hearts');
+  ok(+sql(`select count(*) from items where id in ('hat_gus','hat_chef','hat_rex','hat_juno','coat_harlow','coat_lab','coat_pea','pants_work') and prize`)===8,'the eight gift items exist and cannot be bought');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);

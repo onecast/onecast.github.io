@@ -773,7 +773,7 @@ body.halloween .dialog{border-color:#4A2A6A}
 .tt-face{width:72px;height:66px;background:var(--panel-lo);border:3px solid var(--edge);display:grid;place-items:center;overflow:hidden}
 .tt-face canvas{width:72px;height:66px}
 .tt-face[hidden]{display:none}
-.tt-name{font:9px/1.2 var(--pixel);color:var(--gold);margin-bottom:6px}
+.tt-name{font:10px/1.3 var(--pixel);color:var(--gold);margin-bottom:6px}
 .tt-text{font:22px/1.15 var(--term);color:var(--ice);min-height:50px;white-space:pre-wrap}
 .tt-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .tt-pick:empty{display:none}
@@ -784,3 +784,12 @@ body.halloween .dialog{border-color:#4A2A6A}
 .town-panel{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:rgba(3,7,18,.74);padding:14px}
 body.in-town .tipbox,body.in-town .coach,body.in-town .app-banner{display:none}
 @media (max-width:560px){ .town-top{flex-direction:column;align-items:stretch;gap:6px} .town-top .chips .chip{font-size:16px;padding:4px 7px} .town-btns{justify-content:flex-start} .town-btns .pbtn{font-size:8px;padding:9px 8px} .tt-face{width:48px;height:44px} .tt-face canvas{width:48px;height:44px} .tt-text{font-size:20px} }
+.tt-sub{margin-left:8px;white-space:nowrap}
+.hrt{display:inline-block;width:8px;height:7px;margin-right:2px;background:#3A4A6A;clip-path:polygon(0 14%,14% 0,36% 0,50% 14%,64% 0,86% 0,100% 14%,100% 43%,50% 100%,0 43%)}
+.hrt.on{background:var(--red)}
+.town-pbody{display:grid;gap:10px}
+.people .face canvas{width:60px;height:55px;image-rendering:pixelated}
+.people .face.unmet canvas{filter:brightness(0)}
+.people .row,.gift-list .row{grid-template-columns:auto minmax(0,1fr) auto}
+.people .sub{font:17px/1.15 var(--term);color:var(--muted)}
+.people .sub b{color:var(--ice)}
