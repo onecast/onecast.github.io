@@ -438,7 +438,21 @@ D.TOWN={tz:'America/New_York',heart:250,maxHearts:10,talk:20,gift:{love:80,like:
     finishing every fish from that part of the world. all = the prize for the whole collection. */
  museum:{perFish:2,regions:{home:5000,northwoods:8000,greatlakes:10000,mississippi:10000,everglades:15000,keys:20000,pnw:25000,pacific:40000,amazon:40000,africa:40000,eurasia:40000,australia:40000,arctic:60000,southern:80000},all:500000,allItem:'hat_curator'},
  /* The job board: n jobs a day. Pay = what the fish are worth times mult (at least min), plus friend points with whoever asked. */
- jobs:{n:3,friend:30,mult:2.5,min:150}
+ jobs:{n:3,friend:30,mult:2.5,min:150},
+ /* Your cabin. up = what Hank charges to make it bigger (level 1 to 2, 2 to 3). mountFee = to mount a fish on the wall.
+    furni = things to put in it: w,h in floor tiles; wall = hangs on the wall; flat = lies on the floor (a rug: other things can stand on it).
+    start = what every cabin has to begin with. */
+ cabin:{up:[25000,150000],mountFee:250,mounts:24,maxEach:9,
+  start:{rug_blue:1,table:1,chair:1,plant:1},
+  furni:{
+   rug_blue:{name:'Blue rug',price:300,w:4,h:2,flat:true},rug_red:{name:'Red rug',price:300,w:4,h:2,flat:true},rug_green:{name:'Green rug',price:300,w:2,h:2,flat:true},
+   table:{name:'Wooden table',price:400,w:2,h:1},chair:{name:'Chair',price:150,w:1,h:1},couch:{name:'Couch',price:900,w:2,h:1},armchair:{name:'Armchair',price:500,w:1,h:1},
+   plant:{name:'Potted plant',price:200,w:1,h:1},lamp:{name:'Floor lamp',price:350,w:1,h:1},bookcase:{name:'Bookcase',price:800,w:2,h:1},tank:{name:'Fish tank',price:2500,w:2,h:1},
+   desk:{name:'Writing desk',price:700,w:2,h:1},display:{name:'Glass display case',price:1500,w:2,h:1},stove:{name:'Kitchen stove',price:3000,w:2,h:1},
+   crate:{name:'Tackle crate',price:100,w:1,h:1},barrel:{name:'Barrel',price:100,w:1,h:1},tree:{name:'Winter tree',price:500,w:1,h:1},
+   frame1:{name:'Painting: goldfish',price:250,w:1,h:1,wall:true},frame2:{name:'Painting: old pike',price:250,w:1,h:1,wall:true},frame3:{name:'Painting: sunfish',price:250,w:1,h:1,wall:true},
+   window:{name:'Window',price:300,w:1,h:1,wall:true},clock:{name:'Wall clock',price:400,w:1,h:1,wall:true}
+  }}
 };
 /* Clubs and the Lodge. max = members per club; create = cost to start one; lodge = coins to build each level (level N: fish sell
    N% higher and bites come N% sooner for every member); prizes = coins each scoring member of the top 3 clubs wins every week;

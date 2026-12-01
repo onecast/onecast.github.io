@@ -396,6 +396,14 @@ alter table public.players add column if not exists chat_muted boolean not null 
 alter table public.players add column if not exists town jsonb not null default '{}'::jsonb;
 alter table public.reports add column if not exists note text;
 
+-- Harlow: where each player is standing in town right now, so others can see them walking around
+create table if not exists public.town_pos (
+  pid uuid primary key references public.players(pid) on delete cascade,
+  map text not null, x int not null, y int not null, dir int not null default 0,
+  emote text, emote_at timestamptz, at timestamptz not null default now()
+);
+create index if not exists town_pos_map on public.town_pos (map, at);
+
 -- Lock everything down. The website only gets the functions.
 do $$ declare t text; begin
   for t in select tablename from pg_tables where schemaname='public' loop

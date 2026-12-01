@@ -3,7 +3,7 @@ const {execFileSync}=require('child_process');
 const D=require('../js/data.js');
 const DB=process.env.OC_DB||'onecast';
 function sql(q,asRole){ const full=(asRole?`set role ${asRole}; `:'')+q; return execFileSync('su',['postgres','-c',`psql -X -At -v ON_ERROR_STOP=1 -d ${DB}`],{input:full,encoding:'utf8',stdio:['pipe','pipe','pipe']}).trim(); }
-function lit(v){ if(v===null||v===undefined) return 'null'; if(typeof v==='number'||typeof v==='boolean') return String(v); if(Array.isArray(v)) return "array["+v.map(lit).join(',')+"]::bigint[]"; if(typeof v==='object') return "'"+JSON.stringify(v).replace(/'/g,"''")+"'::jsonb"; return "'"+String(v).replace(/'/g,"''")+"'"; }
+function lit(v){ if(v===null||v===undefined) return 'null'; if(typeof v==='number'||typeof v==='boolean') return String(v); if(Array.isArray(v)&&v.length&&typeof v[0]==='object') return "'"+JSON.stringify(v).replace(/'/g,"''")+"'::jsonb"; if(Array.isArray(v)) return "array["+v.map(lit).join(',')+"]::bigint[]"; if(typeof v==='object') return "'"+JSON.stringify(v).replace(/'/g,"''")+"'::jsonb"; return "'"+String(v).replace(/'/g,"''")+"'"; }
 function rpc(fn,args){ // as anon, like PostgREST
   try{ const r=sql(`select ${fn}(${args.map(lit).join(',')});`,'anon').replace(/^SET\n?/,'').trim(); return r===''?null:JSON.parse(r); }
   catch(e){ const m=/ERROR:\s+([^\n]+)/.exec(e.stderr||e.message); return {error:(m?m[1]:String(e.message)).trim()}; }
@@ -887,6 +887,59 @@ console.log('Harlow: rebuilding the town, the museum and the job board');
   ok(+sql(`select (town->'h'->'${j.npc}'->>'p')::int from players where pid='${P.pid}'`)===f0+30,'and +30 friendship with whoever asked');
   ok(rpc('town_job_do',[P.pid,P.secret,1]).error==='you already did that one today','once a day each');
   sql(`update players set town=jsonb_set(town,'{j,day}','"2020-01-01"') where pid='${P.pid}'`); ok(rpc('town_jobs',[P.pid,P.secret]).jobs.every(x=>!x.done),'a new day, new jobs to do');
+}
+
+console.log('Harlow: your cabin');
+{
+  const mk=(n)=>{ const P={pid:uuid(),secret:'h'.repeat(10)+uuid().replace(/-/g,'').slice(0,20)}; rpc('login',[P.pid,P.secret,n]); sql(`update players set coins=300000 where pid='${P.pid}'`); return P; };
+  const P=mk('Homebody'), coins=()=>+sql(`select coins from players where pid='${P.pid}'`);
+  const start=[{id:'rug_blue',x:5,y:5},{id:'table',x:9,y:6},{id:'chair',x:8,y:6},{id:'plant',x:1,y:7}];
+  ok(rpc('town_buy',[P.pid,P.secret,'couch']).error==='the workshop is not open yet','no furniture until the workshop is rebuilt');
+  sql(`update players set town='{"done":["shop"]}' where pid='${P.pid}'`);
+  let r=rpc('town_buy',[P.pid,P.secret,'couch']); ok(r.town.furn.couch===1&&coins()===299100,'buy a couch for $900');
+  ok(rpc('town_buy',[P.pid,P.secret,'throne']).error==='Hank does not make that','only things in the catalog');
+  r=rpc('town_cabin_set',[P.pid,P.secret,start.concat([{id:'couch',x:3,y:7}])]); ok(r.town.cabin.items.length===5,'put the couch in the cabin');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,start.concat([{id:'couch',x:3,y:7},{id:'couch',x:6,y:7}])]).error==='you do not own that many','you cannot place more than you own');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,start.concat([{id:'couch',x:8,y:6}])]).error==='something is already there','furniture cannot overlap');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,start.concat([{id:'couch',x:12,y:7}])]).error==='that does not fit there','it has to fit in the room');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,start.concat([{id:'couch',x:3,y:3}])]).error==='something is already there','not on top of the wardrobe');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,start.concat([{id:'couch',x:5,y:7}])]).error==='something is already there','the doorway stays clear');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,[{id:'rug_blue',x:5,y:5},{id:'table',x:5,y:5}]]).town.cabin.items.length===2,'furniture can stand on a rug');
+  rpc('town_buy',[P.pid,P.secret,'clock']);
+  ok(rpc('town_cabin_set',[P.pid,P.secret,[{id:'clock',x:5,y:2}]]).town.cabin.items[0].id==='clock','hang a clock on a free bit of wall');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,[{id:'clock',x:6,y:2}]]).error==='that does not fit on the wall there','not where the fireplace is');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,[{id:'clock',x:14,y:2}]]).error==='that does not fit on the wall there','not past the end of the wall');
+  // a bigger cabin
+  r=rpc('town_cabin_up',[P.pid,P.secret]); ok(r.lvl===2&&coins()===299100-400-25000,'Hank makes the cabin bigger for $25,000');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,[{id:'clock',x:14,y:2},{id:'couch',x:14,y:8}]]).town.cabin.items.length===2,'now there is more wall and more floor');
+  r=rpc('town_cabin_up',[P.pid,P.secret]); ok(r.lvl===3,'and bigger again for $150,000'); ok(rpc('town_cabin_up',[P.pid,P.secret]).error==='your cabin is as big as it gets','three sizes');
+  // trophies
+  const fid=+sql(`insert into fish (pid,species,lb,inches,bait,spot,period,caught_by) values ('${P.pid}','largemouth',9.5,24,'worm','basslake','day','${P.pid}') returning id`).split('\n')[0];
+  const c0=coins(); r=rpc('town_mount',[P.pid,P.secret,fid]); ok(r.town.mounts[0].sp==='largemouth'&&r.town.mounts[0].lb===9.5&&coins()===c0-250&&+sql(`select count(*) from fish where id=${fid}`)===0,'mount a 9.5 lb bass: $250, and it leaves the bucket');
+  r=rpc('town_cabin_set',[P.pid,P.secret,[{id:'mount',m:0,x:16,y:2}]]); ok(r.town.cabin.items[0].m===0,'hang it on the wall');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,[{id:'mount',m:0,x:16,y:2},{id:'mount',m:0,x:17,y:2}]]).error==='that trophy is not yours to hang','one trophy, one place');
+  ok(rpc('town_cabin_set',[P.pid,P.secret,[{id:'mount',m:3,x:16,y:2}]]).error==='that trophy is not yours to hang','only trophies you have');
+  // visiting
+  const V=rpc('town_visit',[P.pid]); ok(V.name==='Homebody'&&V.lvl===3&&V.items[0].id==='mount'&&V.mounts[0].sp==='largemouth'&&V.outfit.hat,'anyone can look inside your cabin');
+  const N2=mk('NewHome'); ok(rpc('town_visit',[N2.pid]).items.length===4&&rpc('town_visit',[N2.pid]).lvl===1,'a new cabin has a rug, a table, a chair and a plant');
+  r=rpc('town_unmount',[P.pid,P.secret,0]); ok(r.town.mounts.length===0&&r.town.cabin.items.length===0,'taking a trophy down removes it from the wall');
+}
+
+console.log('Harlow: seeing other players in town');
+{
+  const mk=(n)=>{ const P={pid:uuid(),secret:'m'.repeat(10)+uuid().replace(/-/g,'').slice(0,20)}; rpc('login',[P.pid,P.secret,n]); return P; };
+  const A=mk('TownA'), B=mk('TownB'), C=mk('TownC');
+  let r=rpc('town_ping',[A.pid,A.secret,'harlow',500,300,2,null]); ok(r.others.length===0,'alone in town at first');
+  rpc('town_ping',[B.pid,B.secret,'harlow',520,310,1,'wave']);
+  r=rpc('town_ping',[A.pid,A.secret,'harlow',500,300,2,null]); ok(r.others.length===1&&r.others[0].name==='TownB'&&r.others[0].x===520&&r.others[0].emote==='wave'&&r.others[0].outfit.hat&&r.n===1,'you see the other player, where they stand, what they wear and their wave');
+  rpc('town_ping',[C.pid,C.secret,'baitshop',80,100,0,null]);
+  ok(rpc('town_ping',[A.pid,A.secret,'harlow',500,300,2,null]).others.length===1&&rpc('town_ping',[A.pid,A.secret,'baitshop',80,110,3,null]).others[0].name==='TownC','only people in the same place');
+  ok(rpc('town_ping',[B.pid,B.secret,'cabin',80,100,0,null]).others.length===0&&rpc('town_ping',[A.pid,A.secret,'cabin',80,100,0,null]).others.length===0,'nobody else is ever in your cabin');
+  rpc('town_ping',[A.pid,A.secret,'harlow',500,300,2,null]); rpc('town_ping',[B.pid,B.secret,'harlow',520,310,1,'dance']);
+  ok(rpc('town_ping',[A.pid,A.secret,'harlow',500,300,2,null]).others[0].emote==='wave','only the six real emotes are passed on');
+  rpc('block_player',[A.pid,A.secret,B.pid,true]); ok(rpc('town_ping',[A.pid,A.secret,'harlow',500,300,2,null]).others.length===0&&rpc('town_ping',[B.pid,B.secret,'harlow',520,310,1,null]).others.length===0,'blocking hides you from each other'); rpc('block_player',[A.pid,A.secret,B.pid,false]);
+  sql(`update town_pos set at=now()-interval '20 seconds' where pid='${B.pid}'`); ok(rpc('town_ping',[A.pid,A.secret,'harlow',500,300,2,null]).others.length===0,'someone who left fades out after a few seconds');
+  ok(rpc('town_ping',[A.pid,A.secret,'moon',1,1,0,null]).error==='bad place','only real places');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

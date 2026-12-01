@@ -2077,6 +2077,141 @@ begin
   return jsonb_build_object('pay', (job ->> 'pay')::bigint, 'coins', p.coins + (job ->> 'pay')::bigint, 'friend', (cfg -> 'jobs' ->> 'friend')::int, 'npc', job ->> 'npc', 'town', t, 'jobs', oc_town_jobs(p));
 end $$;
 
+-- ---- your cabin ----
+-- players.town: "furn": {id: how many you own}, "cabin": {"lvl": 1..3, "items": [{id, x, y, m?}]}, "mounts": [{sp, lb, v}]
+create or replace function public.oc_cabin_size(p_lvl int) returns int[] language sql immutable as $$ select case p_lvl when 2 then array[18, 11] when 3 then array[22, 13] else array[14, 9] end $$;
+create or replace function public.oc_cabin_owned(p_town jsonb, p_id text) returns int language sql stable as $$
+  select coalesce((p_town -> 'furn' ->> p_id)::int, (oc_town_cfg() -> 'cabin' -> 'start' ->> p_id)::int, 0) $$;
+create or replace function public.oc_cabin_items(p_town jsonb) returns jsonb language sql stable as $$
+  select coalesce(p_town -> 'cabin' -> 'items', '[{"id":"rug_blue","x":5,"y":5},{"id":"table","x":9,"y":6},{"id":"chair","x":8,"y":6},{"id":"plant","x":1,"y":7}]'::jsonb) $$;
+
+create or replace function public.town_buy(p_pid uuid, p_secret text, p_id text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg() -> 'cabin'; it jsonb; n int; t jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  it := cfg -> 'furni' -> p_id;
+  if it is null then perform oc_fail('Hank does not make that'); end if;
+  if not (coalesce(p.town -> 'done', '[]'::jsonb) ? 'shop') then perform oc_fail('the workshop is not open yet'); end if;
+  n := oc_cabin_owned(p.town, p_id);
+  if n >= (cfg ->> 'maxEach')::int then perform oc_fail('you have plenty of those'); end if;
+  if p.coins < (it ->> 'price')::bigint then perform oc_fail('not enough coins'); end if;
+  update players set coins = coins - (it ->> 'price')::bigint where pid = p_pid;
+  t := oc_town_set(p_pid, 'furn', p_id, to_jsonb(n + 1));
+  return jsonb_build_object('coins', p.coins - (it ->> 'price')::bigint, 'town', t);
+end $$;
+
+create or replace function public.town_cabin_up(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg() -> 'cabin'; lvl int; cost bigint; t jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if not (coalesce(p.town -> 'done', '[]'::jsonb) ? 'shop') then perform oc_fail('the workshop is not open yet'); end if;
+  lvl := coalesce((p.town -> 'cabin' ->> 'lvl')::int, 1);
+  cost := (cfg -> 'up' ->> (lvl - 1))::bigint;
+  if cost is null then perform oc_fail('your cabin is as big as it gets'); end if;
+  if p.coins < cost then perform oc_fail('not enough coins'); end if;
+  update players set coins = coins - cost, town = jsonb_set(town, '{cabin}', jsonb_build_object('lvl', lvl + 1, 'items', oc_cabin_items(town))) where pid = p_pid returning town into t;
+  return jsonb_build_object('coins', p.coins - cost, 'lvl', lvl + 1, 'town', t);
+end $$;
+
+-- Mount a fish from your bucket for the cabin wall. It leaves your bucket for good.
+create or replace function public.town_mount(p_pid uuid, p_secret text, p_fish bigint) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg() -> 'cabin'; f public.fish; fee bigint; t jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  fee := (cfg ->> 'mountFee')::bigint;
+  if jsonb_array_length(coalesce(p.town -> 'mounts', '[]'::jsonb)) >= (cfg ->> 'mounts')::int then perform oc_fail('your wall is full of trophies. Take one down first'); end if;
+  select * into f from fish where id = p_fish and pid = p_pid and not released for update;
+  if f.id is null then perform oc_fail('that fish is not in your bucket'); end if;
+  if f.legend_id is not null then perform oc_fail('a legend cannot be mounted'); end if;
+  if p.coins < fee then perform oc_fail('mounting a fish costs $' || fee); end if;
+  delete from fish where id = f.id;
+  update players set coins = coins - fee, town = jsonb_set(town, '{mounts}', coalesce(town -> 'mounts', '[]'::jsonb) || jsonb_build_object('sp', f.species, 'lb', f.lb, 'v', f.variant)) where pid = p_pid returning town into t;
+  return jsonb_build_object('coins', p.coins - fee, 'town', t);
+end $$;
+create or replace function public.town_unmount(p_pid uuid, p_secret text, p_i int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; ms jsonb; t jsonb; v_items jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  ms := coalesce(p.town -> 'mounts', '[]'::jsonb);
+  if p_i is null or p_i < 0 or p_i >= jsonb_array_length(ms) then perform oc_fail('no such trophy'); end if;
+  -- take it off the wall too, and renumber the ones after it
+  select coalesce(jsonb_agg(case when (x ->> 'm')::int > p_i then x || jsonb_build_object('m', (x ->> 'm')::int - 1) else x end), '[]'::jsonb) into v_items
+    from jsonb_array_elements(oc_cabin_items(p.town)) x where (x ->> 'm') is null or (x ->> 'm')::int <> p_i;
+  update players set town = jsonb_set(jsonb_set(town, '{mounts}', ms - p_i), '{cabin}', jsonb_build_object('lvl', coalesce((town -> 'cabin' ->> 'lvl')::int, 1), 'items', v_items)) where pid = p_pid returning town into t;
+  return jsonb_build_object('town', t);
+end $$;
+
+-- Save how the cabin is laid out. Everything is checked: you own it, it fits, nothing overlaps.
+create or replace function public.town_cabin_set(p_pid uuid, p_secret text, p_items jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; cfg jsonb := oc_town_cfg() -> 'cabin'; lvl int; sz int[]; it jsonb; d jsonb; id text; x int; y int; w int; h int; i int; j int; k text; solid text[] := '{}'; rugs text[] := '{}'; walls int[] := '{}'; cnt jsonb := '{}'::jsonb; seen int[] := '{}'; m int; t jsonb; n int := 0;
+  blocked text[] := array['1,3','2,3','3,3','4,3','6,3','7,3','9,3','10,3','11,3','12,3','1,4','2,4'];
+begin
+  p := oc_auth(p_pid, p_secret);
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 80 then perform oc_fail('bad layout'); end if;
+  lvl := coalesce((p.town -> 'cabin' ->> 'lvl')::int, 1); sz := oc_cabin_size(lvl);
+  blocked := blocked || ((sz[1] / 2 - 1) || ',' || (sz[2] - 2));       -- keep the doorway clear
+  for it in select * from jsonb_array_elements(p_items) loop
+    id := it ->> 'id'; x := (it ->> 'x')::int; y := (it ->> 'y')::int; n := n + 1;
+    if id = 'mount' then
+      m := (it ->> 'm')::int;
+      if m is null or m < 0 or m >= jsonb_array_length(coalesce(p.town -> 'mounts', '[]'::jsonb)) or m = any(seen) then perform oc_fail('that trophy is not yours to hang'); end if;
+      seen := seen || m; d := '{"w":1,"h":1,"wall":true}'::jsonb;
+    else
+      d := cfg -> 'furni' -> id;
+      if d is null then perform oc_fail('unknown furniture'); end if;
+      cnt := cnt || jsonb_build_object(id, coalesce((cnt ->> id)::int, 0) + 1);
+      if (cnt ->> id)::int > oc_cabin_owned(p.town, id) then perform oc_fail('you do not own that many'); end if;
+    end if;
+    w := (d ->> 'w')::int; h := (d ->> 'h')::int;
+    if coalesce((d ->> 'wall')::boolean, false) then
+      if y <> 2 or x < 1 or x > sz[1] - 2 or x in (3, 4, 6, 7, 9, 10, 11, 12) or x = any(walls) then perform oc_fail('that does not fit on the wall there'); end if;
+      walls := walls || x;
+    else
+      if x < 1 or y < 3 or x + w - 1 > sz[1] - 2 or y + h - 1 > sz[2] - 2 then perform oc_fail('that does not fit there'); end if;
+      for i in x .. x + w - 1 loop for j in y .. y + h - 1 loop k := i || ',' || j;
+        if coalesce((d ->> 'flat')::boolean, false) then
+          if k = any(rugs) or (k = any(blocked) and k <> ((sz[1] / 2 - 1) || ',' || (sz[2] - 2))) then perform oc_fail('something is already there'); end if; rugs := rugs || k;
+        else
+          if k = any(solid) or k = any(blocked) then perform oc_fail('something is already there'); end if; solid := solid || k;
+        end if;
+      end loop; end loop;
+    end if;
+  end loop;
+  update players set town = jsonb_set(town, '{cabin}', jsonb_build_object('lvl', lvl, 'items', p_items)) where pid = p_pid returning town into t;
+  return jsonb_build_object('town', t);
+end $$;
+
+-- Look inside someone's cabin.
+create or replace function public.town_visit(p_target uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players;
+begin
+  select * into p from players where pid = p_target;
+  if p.pid is null or p.banned or p.hidden then perform oc_fail('nobody is home'); end if;
+  return jsonb_build_object('pid', p.pid, 'name', p.name, 'tag', p.tag, 'outfit', p.outfit, 'lvl', coalesce((p.town -> 'cabin' ->> 'lvl')::int, 1), 'items', oc_cabin_items(p.town), 'mounts', coalesce(p.town -> 'mounts', '[]'::jsonb));
+end $$;
+
+-- ---- seeing each other in town ----
+-- Say where you are standing; get back the other players on the same map in the last few seconds. Your own cabin is private.
+create or replace function public.town_ping(p_pid uuid, p_secret text, p_map text, p_x int, p_y int, p_dir int, p_emote text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; v_emote text := case when p_emote in ('wave', 'smile', 'fish', 'heart', 'thumb', 'laugh') then p_emote else null end;
+begin
+  p := oc_auth(p_pid, p_secret);
+  if p_map not in ('harlow', 'cabin', 'baitshop', 'townhall', 'diner', 'museum', 'workshop', 'dam') then perform oc_fail('bad place'); end if;
+  insert into town_pos (pid, map, x, y, dir, emote, emote_at, at) values (p_pid, p_map, greatest(0, least(4000, p_x)), greatest(0, least(4000, p_y)), greatest(0, least(3, p_dir)), v_emote, case when v_emote is null then null else now() end, now())
+    on conflict (pid) do update set map = excluded.map, x = excluded.x, y = excluded.y, dir = excluded.dir, at = now(),
+      emote = coalesce(excluded.emote, case when town_pos.emote_at > now() - interval '5 seconds' then town_pos.emote end), emote_at = coalesce(excluded.emote_at, town_pos.emote_at);
+  if random() < 0.01 then delete from town_pos where at < now() - interval '1 day'; end if;
+  if p.hidden or p_map = 'cabin' then return jsonb_build_object('others', '[]'::jsonb, 'n', 0); end if;
+  return jsonb_build_object(
+    'n', (select count(*) from town_pos t where t.at > now() - interval '15 seconds' and t.pid <> p_pid),
+    'others', (select coalesce(jsonb_agg(to_jsonb(z)), '[]'::jsonb) from (
+      select t.pid, q.name, q.tag, t.x, t.y, t.dir, q.outfit, case when t.emote_at > now() - interval '5 seconds' then t.emote end as emote,
+             exists (select 1 from friends f where f.status = 'accepted' and ((f.a = p_pid and f.b = t.pid) or (f.b = p_pid and f.a = t.pid))) as friend
+      from town_pos t join players q on q.pid = t.pid
+      where t.map = p_map and t.pid <> p_pid and t.at > now() - interval '12 seconds' and not q.hidden and not q.banned and not oc_blocked(p_pid, t.pid)
+      order by (t.x - p_x) * (t.x - p_x) + (t.y - p_y) * (t.y - p_y) limit 24) z));
+end $$;
+
 -- ============ permissions ============
 do $$ declare r record; begin
   for r in select p.proname, pg_get_function_identity_arguments(p.oid) args from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'oc\_%' or p.proname in ('login','get_state','set_prefs','set_outfit','set_name','claim_founder','cast_line','reel_line','lure_strike','lure_lose','sell_fish','buy','travel','release_legend','friend_request','friend_respond','trade_open','get_trade','trade_set','trade_ready','trade_confirm','trade_cancel','get_trade_history','react','report_player','block_player','claim_index','get_guide','suggest_lake','get_board','get_news','get_legends','get_profile','get_season','get_world','set_boat','crew_invite','crew_respond','crew_leave','get_crew','set_password','login_password','delete_account','admin_overview','admin_find','admin_player','admin_report','admin_suggestion','admin_news')) loop

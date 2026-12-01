@@ -61,7 +61,7 @@ function place(id,px,py,dir){ var m=built[id]||TW.build(id); if(!m) return false
   if(TW.onMap) TW.onMap(m); $('townWhere').textContent=hudText(); return true; }
 function tileC(t){ return t*TS+TS/2; }
 TW.go=function(id,tx,ty,dir){ if(TW.busy) return; TW.busy=true; TW.fadeDir=1; TW.afterFade=function(){ place(id,tileC(tx),ty*TS+TS-4,dir); save(); TW.fadeDir=-1; TW.busy=false; }; };
-function save(){ var g=G(); if(g&&g.s&&TW.map) g.prefs({town:{m:TW.map.id,x:Math.round(TW.pl.x),y:Math.round(TW.pl.y),d:TW.pl.dir}}); }
+function save(){ var g=G(); if(g&&g.s&&TW.map&&TW.map.id!=='visit') g.prefs({town:{m:TW.map.id,x:Math.round(TW.pl.x),y:Math.round(TW.pl.y),d:TW.pl.dir}}); }
 function hudText(){ var g=G(), sp=D.SPOT_BY_ID.basslake; return (TW.map?TW.map.name.toUpperCase():'HARLOW')+' · '+T.season.toUpperCase()+' · '+g.clockAt(sp); }
 TW.hour=function(){ return G().hourAt(D.SPOT_BY_ID.basslake); };
 TW.enter=function(){ var g=G(); if(!g||!g.s||TW.on) return;
@@ -69,7 +69,7 @@ TW.enter=function(){ var g=G(); if(!g||!g.s||TW.on) return;
   var want=T.seasonOf(new Date()); if(TW.forceSeason) want=TW.forceSeason; if(want!==T.season){ T.setSeason(want); built={}; }
   UI.closeAll(); $('townView').hidden=false; document.body.classList.add('in-town'); TW.on=true; resize();
   var sv=g.s.prefs&&g.s.prefs.town, ok=false;
-  if(sv&&TW.MAPS[sv.m]){ ok=place(sv.m,sv.x,sv.y,sv.d||0); if(ok&&!boxFree(TW.map,TW.pl.x,TW.pl.y)) ok=false; }
+  if(sv&&TW.MAPS[sv.m]&&sv.m!=='visit'){ ok=place(sv.m,sv.x,sv.y,sv.d||0); if(ok&&!boxFree(TW.map,TW.pl.x,TW.pl.y)) ok=false; }
   if(!ok){ var sp=TW.SPAWN||{m:'harlow',x:31,y:29,d:3}; place(sp.m,tileC(sp.x),sp.y*TS+TS-4,sp.d); }
   TW.fade=1; TW.fadeDir=-1; last=0; cancelAnimationFrame(raf); raf=requestAnimationFrame(loop); hud();
   if(TW.onEnter) TW.onEnter(); };
@@ -121,6 +121,7 @@ function toWorld(cxp,cyp){ var b=cv.getBoundingClientRect(); return {x:TW.cam.x+
 function plTile(){ return [Math.floor(TW.pl.x/TS),Math.floor((TW.pl.y-2)/TS)]; }
 /* a tap or click: walk there. Tapping a person or a thing you can use walks up to it and uses it. */
 function tap(cxp,cyp){ var m=TW.map, w=toWorld(cxp,cyp), tx=Math.floor(w.x/TS), ty=Math.floor(w.y/TS), p=plTile(), target=null, i;
+  if(TW.onTap&&TW.onTap(tx,ty,w)) return;
   for(i=0;i<m.npcs.length;i++){ var n=m.npcs[i]; if(!n.hidden&&Math.abs(w.x-n.x)<9&&w.y>n.y-18&&w.y<n.y+4){ target={npc:n,x:Math.floor(n.x/TS),y:Math.floor((n.y-2)/TS),w:1,h:1}; break; } }
   if(!target) for(i=0;i<m.acts.length;i++){ var a=m.acts[i]; if(a.hidden&&a.hidden()) continue; var top=a.tall?a.y-a.tall:a.y; if(tx>=a.x&&tx<a.x+a.w&&ty>=top&&ty<a.y+a.h){ target={act:a,x:a.x,y:a.y,w:a.w,h:a.h}; break; } }
   var occupied=function(x,y){ return m.npcs.some(function(n){ return !n.hidden&&Math.floor(n.x/TS)===x&&Math.floor((n.y-2)/TS)===y; }); };

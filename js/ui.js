@@ -413,6 +413,7 @@ UI.profile=function(pid){
     if(p.legends.length){ body.appendChild(el('div','gear-group','LEGENDS OWNED')); p.legends.forEach(function(l){ body.appendChild(legendCard(l,l.owner===G.s.pid)); }); }
     if(p.pastLegends.length) body.appendChild(el('p','note','Once owned: '+p.pastLegends.map(function(l){ return esc(l.name); }).join(', ')+'.'));
     if(p.badges.length) body.appendChild(el('p','note','Badges: '+p.badges.map(function(b){ var a=G.ACH.filter(function(x){ return x.id===b; })[0]; return a?esc(a.name):''; }).filter(Boolean).join(' · ')));
+    if(window.TOWN&&window.TOWN.visit){ var vb=el('button','pbtn gold',pid===G.s.pid?'GO TO YOUR CABIN':'VISIT THEIR CABIN'); vb.type='button'; vb.onclick=function(){ window.TOWN.visit(pid); }; var vr=el('div','reset-row'); vr.appendChild(vb); body.appendChild(vr); }
     body.appendChild(el('div','gear-group',pid===G.s.pid?'YOUR FISH TANK':'FISH TANK')); body.appendChild(UI.fishTank(p.best,pid===G.s.pid));
     body.appendChild(el('div','gear-group','TROPHY WALL'));
     var grid=el('div','grid'); p.best.slice(0,9).forEach(function(f){ var card=fishCard(f,null); card.onclick=function(){ reactTo(f,p); }; grid.appendChild(card); }); if(!p.best.length) grid.appendChild(el('div','empty','No fish kept yet.')); body.appendChild(grid);

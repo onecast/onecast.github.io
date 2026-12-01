@@ -53,7 +53,7 @@ TW.MAPS.harlow=function(m){
   m.building(28,7,bld('hall'),{to:'townhall',tx:5,ty:7});
   m.building(42,12,bld('diner'),{to:'diner',tx:6,ty:7,act:TW.RUINS&&TW.RUINS.diner&&!TW.fixed('diner')?{label:'LOOK AT THE DINER',fn:function(){ TW.ruin('diner'); }}:null});
   m.building(53,12,bld('shop'),{to:'workshop',tx:5,ty:7,act:TW.RUINS&&TW.RUINS.shop&&!TW.fixed('shop')?{label:'LOOK AT THE WORKSHOP',fn:function(){ TW.ruin('shop'); }}:null});
-  m.building(8,22,bld('cabin'),{to:'cabin',tx:6,ty:7});
+  var cd=TW.cabinDoor?TW.cabinDoor():[6,7]; m.building(8,22,bld('cabin'),{to:'cabin',tx:cd[0],ty:cd[1]});
   var lodge=bld('lodge'); m.building(46,20,lodge,{act:{label:function(){ var c=G().s.club; return c?'ENTER '+c.name.toUpperCase():'CLUB LODGE'; },fn:function(){ UI.open('clubOv'); }}});
   m.put(function(){ return T.flag('#FFC94A'); },55,25,{});
 

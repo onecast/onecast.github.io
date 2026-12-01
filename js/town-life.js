@@ -42,8 +42,8 @@ function gate(mapId,other){ var m=TW._.built()[mapId]||TW.build(mapId); if(!m) r
   return [38,7]; }                                            // "home": up the north road
 function ensure(id){ if(folk[id]) return folk[id]; var P=TW.NPC[id], s=slot(id,hourNow()), f=s[1]==='off'?[0,0]:feet(s[2],s[3]);
   return (folk[id]={id:id,name:P.name,look:P.look,m:s[1],x:f[0],y:f[1],dir:s[4]||0,home:s[4]||0,anim:0,moving:false,path:null,then:null,key:s.join(','),glance:3+Math.random()*5}); }
-function present(){ var m=TW.map; if(!m) return; m.npcs=TW.PEOPLE.map(ensure).filter(function(n){ return n.m===m.id; }); m.npcs.forEach(function(n){ n.hidden=false; n.mark=markFor(n.id); }); }
-function markFor(id){ var f=fr(id); if(!f||!f.t) return '!'; return nextEvent(id)?'!':null; }
+function present(){ var m=TW.map; if(!m) return; m.npcs=TW.PEOPLE.map(ensure).filter(function(n){ return n.m===m.id; }).concat(m.extra||[]); m.npcs.forEach(function(n){ n.hidden=false; n.mark=markFor(n.id); }); }
+function markFor(id){ if(!TW.NPC[id]) return null; var f=fr(id); if(!f||!f.t) return '!'; return nextEvent(id)?'!':null; }
 function walk(n,to,then){ var m=TW.map, t=tileOf(n), path=TW.route(m,t[0],t[1],function(x,y){ return x===to[0]&&y===to[1]; }); if(!path){ then&&then(); return; } n.path=path; n.then=then||null; }
 function retarget(n){ var s=slot(n.id,hourNow()), key=s.join(','); if(key===n.key&&!n.lost) return; n.key=key; n.lost=false;
   var here=TW.map&&TW.map.id, dest=s[1], spot=dest==='off'?null:[s[2],s[3]], face=s[4]||0;
@@ -66,6 +66,7 @@ TW.tick=function(dt){ var m=TW.map; if(!m) return;
       var dx=g[0]-n.x, dy=g[1]-n.y, dl=Math.hypot(dx,dy), sp=Math.min(dl,36*dt*(TW.npcSpeed||1));
       if(dl<0.5){ n.path.shift(); n.ghost=false; if(!n.path.length){ n.moving=false; var f=n.then; n.then=null; n.path=null; if(f) f(); } }
       else { n.x+=dx/dl*sp; n.y+=dy/dl*sp; n.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0); n.moving=true; n.anim=(n.anim||0)+dt*7; } }
+    else if(n.still){ n.moving=false; }
     else { n.moving=false; n.glance-=dt; if(n.glance<=0){ if(n.dir===n.home){ n.dir=[0,1,2,0][Math.floor(Math.random()*4)]; n.glance=1.2+Math.random(); } else { n.dir=n.home; n.glance=4+Math.random()*7; } } }
   } };
 
@@ -81,7 +82,7 @@ TW.scene=function(lines){ var i=0; function step(){ if(i>=lines.length) return P
 function playEvent(id,h){ var P=TW.NPC[id], ev=P.events[h];
   return TW.scene(ev.lines).then(function(){ return N.me('town_event',{p_npc:id,p_hearts:h}); }).then(function(r){ var g=G(); setTown(r.town); g.s.coins=r.coins; if(r.items) g.s.items=r.items; TW.hud(); present();
     var it=r.item&&D.ITEM_BY_ID[r.item]; toast(it?P.name.split(' ').slice(-2,-1)[0]+' gave you: '+it.name+'! It is in your wardrobe.':r.gotCoins?'You got '+D.money(r.gotCoins)+'.':'A new memory with '+P.name+'.'); if(root.NATIVE) root.NATIVE.buzz('big'); }).catch(function(e){ G().fail(e); }); }
-TW.onTalk=function(n){ var id=n.id, P=TW.NPC[id], f=fr(id), g=G();
+TW.onTalk=function(n){ if(n.say) return TW.say({name:n.name,look:n.look},n.say); var id=n.id, P=TW.NPC[id], f=fr(id), g=G();
   if(!f||!f.t) return TW.say({name:P.name,look:P.look},P.intro).then(function(){ return N.me('town_talk',{p_npc:id}); }).then(function(r){ setTown(r.town); present(); toast('You met '+P.name+'.'); }).catch(g.fail);
   var ev=nextEvent(id); if(ev) return playEvent(id,ev);
   var first=f.t!==day(), gifted=f.g===day(), keeps=KEEP[id]&&TW.map.id===KEEP[id].map, picks=[];
