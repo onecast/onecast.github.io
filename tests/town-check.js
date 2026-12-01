@@ -7,12 +7,12 @@ async function open(br,name,vp,mob){ const ctx=await br.newContext({viewport:vp,
   await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
   await ctx.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); }catch(e){} });
   await p.goto(B+Q); await p.waitForTimeout(900); await p.fill('#nameIn',name); await p.keyboard.press('Enter'); await p.waitForTimeout(1800);
-  p.pid=await p.evaluate(()=>G.s.pid); sql(`update players set coins=50000, prefs=prefs||'{"tut":99,"pwTip2":true}' where pid='${p.pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(600); return p; }
+  p.pid=await p.evaluate(()=>G.s.pid); sql(`update players set coins=50000, town='{"done":["diner","museum","shop"]}', prefs=prefs||'{"tut":99,"pwTip2":true}' where pid='${p.pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(600); return p; }
 const at=p=>p.evaluate(()=>({m:TOWN.map.id,t:TOWN._.plTile(),x:Math.round(TOWN.pl.x),y:Math.round(TOWN.pl.y)}));
 async function walk(p,tx,ty,want){ const ok=await p.evaluate(([x,y])=>{ TOWN.speed=420; return TOWN.walkTo(x,y); },[tx,ty]); if(!ok) return 'NO WAY to '+tx+','+ty;
   for(let i=0;i<80;i++){ await p.waitForTimeout(100); const a=await at(p); if(want?a.m===want:(a.t[0]===tx&&a.t[1]===ty&&!(await p.evaluate(()=>!!TOWN.path)))) break; } await p.waitForTimeout(500); return JSON.stringify(await at(p)); }
 (async()=>{ const br=await chromium.launch(); const p=await open(br,'Walker',{width:1280,height:800},false);
-  console.log('TOWN button shows:', await p.isVisible('#townBtn')); await p.click('#townBtn'); await p.waitForTimeout(900);
+  console.log('TOWN button shows:', await p.isVisible('#townBtn')); await p.evaluate(()=>{ TOWN.forceHour=10; }); await p.click('#townBtn'); await p.waitForTimeout(900);
   console.log('in town:', await p.evaluate(()=>TOWN.on&&!document.getElementById('townView').hidden), JSON.stringify(await at(p)));
   await p.screenshot({path:SH+'arrive-computer.png'});
   const a0=await at(p); await p.keyboard.down('ArrowUp'); await p.waitForTimeout(700); await p.keyboard.up('ArrowUp'); const a1=await at(p); console.log('arrow up moved:', a0.y-a1.y, 'px up, facing', await p.evaluate(()=>TOWN.pl.dir));
@@ -22,7 +22,10 @@ async function walk(p,tx,ty,want){ const ok=await p.evaluate(([x,y])=>{ TOWN.spe
   console.log('to the wardrobe:', await walk(p,4,4)); await p.waitForTimeout(300); console.log('prompt:', await p.evaluate(()=>document.getElementById('townAct').hidden?null:document.getElementById('townAct').textContent));
   await p.keyboard.press('e'); await p.waitForTimeout(600); console.log('wardrobe opens the outfit shop:', await p.evaluate(()=>!document.getElementById('shopOv').hidden)); await p.evaluate(()=>UI.closeAll());
   console.log('out the door:', await walk(p,6,8,'harlow'));
-  console.log('into the bait shop:', await walk(p,19,16,'baitshop')); console.log('to the counter:', await walk(p,5,6)); await p.keyboard.press('e'); await p.waitForTimeout(900); await p.screenshot({path:SH+'baitshop.png'});
+  console.log('into the bait shop:', await walk(p,19,16,'baitshop')); console.log('to the counter:', await walk(p,5,6)); await p.keyboard.press('e'); await p.waitForTimeout(500);
+  for(let i=0;i<12&&await p.evaluate(()=>TOWN.talking);i++){ await p.keyboard.press('e'); await p.waitForTimeout(150); }                 // Gus says hello the first time
+  await p.waitForTimeout(900); await p.keyboard.press('e'); await p.waitForTimeout(400); await p.keyboard.press('e'); await p.waitForTimeout(400);
+  await p.evaluate(()=>[...document.querySelectorAll('#talkPick button')].find(b=>b.textContent==='SHOP').click()); await p.waitForTimeout(400); await p.keyboard.press('e'); await p.waitForTimeout(500); await p.screenshot({path:SH+'baitshop.png'});
   console.log('choices:', await p.evaluate(()=>[...document.querySelectorAll('#talkPick button')].map(b=>b.textContent).join(', ')));
   await p.evaluate(()=>[...document.querySelectorAll('#talkPick button')].find(b=>b.textContent==='BAIT').click()); await p.waitForTimeout(500); console.log('bait shop opens:', await p.evaluate(()=>!document.getElementById('baitOv').hidden&&!TOWN.talking)); await p.evaluate(()=>UI.closeAll());
   console.log('out:', await walk(p,5,8,'harlow'));
@@ -32,11 +35,11 @@ async function walk(p,tx,ty,want){ const ok=await p.evaluate(([x,y])=>{ TOWN.spe
   await p.click('#townBtn'); await p.waitForTimeout(800); console.log('came back to the same place:', JSON.stringify(await at(p)));
   console.log('harbor:', await walk(p,40,36)); await p.keyboard.press('e'); await p.waitForTimeout(700); console.log('map opens at the harbor:', await p.evaluate(()=>!document.getElementById('mapOv').hidden)); await p.evaluate(()=>UI.closeAll());
   // night
-  await p.evaluate(()=>{ TOWN.forceHour=22; }); await walk(p,31,20); await p.screenshot({path:SH+'night.png'}); await p.evaluate(()=>{ TOWN.forceHour=null; });
+  await p.evaluate(()=>{ TOWN.forceHour=22; }); await walk(p,31,20); await p.screenshot({path:SH+'night.png'}); 
   console.log('errors:', p.errs.length?p.errs:'none');
   // phone: tap to walk, drag to walk
   const q=await open(br,'Thumbs',{width:390,height:844},true); await q.evaluate(()=>UI.open('menuOv')); await q.waitForTimeout(300); await q.evaluate(()=>UI.closeAll());
-  await q.click('#townBtn'); await q.waitForTimeout(900); await q.screenshot({path:SH+'arrive-phone.png'});
+  await q.evaluate(()=>{ TOWN.forceHour=3; }); await q.click('#townBtn'); await q.waitForTimeout(900); await q.screenshot({path:SH+'arrive-phone.png'});
   const b0=await at(q); await q.touchscreen.tap(195,300); await q.waitForTimeout(1800); const b1=await at(q); console.log('phone tap walks:', JSON.stringify(b0.t),'->',JSON.stringify(b1.t));
   const cdp=await q.context().newCDPSession(q); const T=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
   await T('touchStart',100,600); for(let i=1;i<=6;i++){ await T('touchMove',100+i*8,600); await q.waitForTimeout(30); } await q.waitForTimeout(700); await q.screenshot({path:SH+'joystick-phone.png'}); await T('touchEnd',148,600); const b2=await at(q);
