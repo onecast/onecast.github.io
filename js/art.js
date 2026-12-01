@@ -127,7 +127,11 @@ var L={
  /* Halloween */
  ghostcarp:{b:'#D8ECF4',d:'#9AB8C8',bel:'#F4FBFF',fin:'#B8D4E4',spot:'#7FA8C0',pat:'scales',ht:.4},
  pumpkinbass:{b:'#F07A1A',d:'#A84A0A',bel:'#FFD08A',fin:'#3A7A2A',spot:'#1A0E06',pat:'stripe',ht:.4},
- phantomdrum:{b:'#4A2A6A',d:'#2A1440',bel:'#8A6AAA',fin:'#3A1A5A',spot:'#5CF08A',pat:'none',ht:.3}
+ phantomdrum:{b:'#4A2A6A',d:'#2A1440',bel:'#8A6AAA',fin:'#3A1A5A',spot:'#5CF08A',pat:'none',ht:.3},
+ /* Christmas */
+ peppermintperch:{b:'#F6F2EC',d:'#E0D8D0',bel:'#FFFFFF',fin:'#D8202A',spot:'#D8202A',pat:'bars',ht:.36},
+ snowtrout:{b:'#BFE0F4',d:'#7FB0D0',bel:'#FFFFFF',fin:'#9CC8E4',spot:'#FFFFFF',band:'#E8F6FF',pat:'lightspots',ht:.28},
+ rudolphgar:{b:'#8A5A30',d:'#5A3A1E',bel:'#E8D8B8',fin:'#6A4424',spot:'#3A2412',pat:'spots',ht:.14,snout:2,long:1,rednose:1}
 };
 A.LOOK=L;
 A.VARIANT_PAL={golden:{b:'#E8B830',d:'#B88A18',bel:'#FFE9A0',fin:'#D89A20',spot:'#FFF2C0'},albino:{b:'#F2EEEA',d:'#D8D0CC',bel:'#FFFFFF',fin:'#E8DCD8',spot:'#E0D6D2',eye:'#D04A5A'}};
@@ -200,6 +204,7 @@ A.fishGrid=function(lk,L){
   if(lk.bigEye && L>16){ set(ex-1,ey,'eye'); set(ex,ey-1,'hl'); }
   else if(L>20) set(ex,ey-1,'hl');
   if(!lk.bill) set(nose,cy+1,'out');
+  if(lk.rednose){ set(nose,cy,'nose'); if(L>14) set(nose-1,cy,'nose'); }
   if(lk.fangs&&L>12){ set(nose-1,cy+2,'hl'); set(nose-3,cy+2,'hl'); }
   if(lk.whisk){ set(nose,cy+2,'out'); set(nose-1,cy+3,'out'); if(L>16){ set(nose-2,cy+4,'out'); set(nose+1,cy+2,'out'); } }
   return g;
@@ -209,7 +214,7 @@ A.fishCanvas=function(spId,L,shadow,variant,colors){
   var key=spId+'|'+L+'|'+(shadow||0)+'|'+(variant||'')+'|'+(colors?JSON.stringify(colors):'');
   if(spriteCache[key]) return spriteCache[key];
   var lk=L_of(spId), g=A.fishGrid(lk,L);
-  var pal=Object.assign({b:lk.b,d:lk.d,bel:lk.bel,fin:lk.fin,spot:lk.spot,band:lk.band||lk.spot,out:'#0B1420',eye:'#0B0F14',hl:'#F4F4E8'},A.VARIANT_PAL[variant]||{},colors||{});
+  var pal=Object.assign({b:lk.b,d:lk.d,bel:lk.bel,fin:lk.fin,spot:lk.spot,band:lk.band||lk.spot,out:'#0B1420',eye:'#0B0F14',hl:'#F4F4E8',nose:'#FF3030'},A.VARIANT_PAL[variant]||{},colors||{});
   if(variant==='albino') pal.band='#F4C8D0';
   var c=document.createElement('canvas'); c.width=g[0].length; c.height=g.length;
   var x2=c.getContext('2d');
@@ -293,7 +298,10 @@ A.HAT_ROWS={
   witch:["......RR....",".....RRR....","....YYYYY...",".rrrRRRRRrr."],
   pumpkin:[".....g......","...RRRRRR...","..RkRRRRkR..","..RRkkkkRR.."],
   chef:["...WWWWWW...","...WWWWWW...","....WWWW....","...WWWWWW..."],
-  goggles:["............","....RRRR....","...RRRRRR...","...CCCYCY..."]
+  goggles:["............","....RRRR....","...RRRRRR...","...CCCYCY..."],
+  santa:["..WR........","...RRRRR....","...RRRRRR...","...WWWWWWW.."],
+  elf:[".....Y......",".....RR.....","....RRRRR...","...rrrrrrr.."],
+  antlers:["..R.R.R.R...","..RRR.RRR...","...R...R....","...rrrrrr..."]
 };
 A.BODY=["...SSSSSE...","...SSSSSS...","....SSSS....","..OOOOOOO...",".OOOOOOOOO..",".OOOOOOOOOGG",".oOOOOOOO...",".oOOOOOOO...","..PPPPPPP...","..PPPPPPPPP.","..BBBB..PPP.","..bBBB..PPP.","..bBBB..KKK.","..bBBB..KKKK"];
 function setCh(s,i,c){ return s.slice(0,i)+c+s.slice(i+1); }

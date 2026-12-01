@@ -343,7 +343,11 @@ S.forEach(function(o){ Object.keys(LURE_FISH).forEach(function(b){ if(LURE_FISH[
   Object.keys(SPOT_FISH).forEach(function(sp){ if(SPOT_FISH[sp][o.id]) o.spots[sp]=SPOT_FISH[sp][o.id]; }); });
 D.SPECIES=S;
 /* ---------- Events. Limited-time fish, clothes and paint. An event is on from start until end (exact times). ---------- */
-D.EVENTS={halloween:{name:'Halloween',start:'2026-10-28T00:00:00-04:00',end:'2026-11-02T00:00:00-05:00'}};
+D.EVENTS={halloween:{name:'Halloween',start:'2026-10-28T00:00:00-04:00',end:'2026-11-02T00:00:00-05:00'},
+ /* Christmas: all of December, through New Year's Day (Eastern). gifts: a present to open every day from giftsFrom until Christmas Day;
+    a day you missed can still be opened later. coins = money, item = something to wear or a boat paint, furn = something for your cabin in Harlow. */
+ christmas:{name:'Christmas',start:'2026-12-01T00:00:00-05:00',end:'2027-01-02T00:00:00-05:00',giftsFrom:'2026-12-01',gifts:(function(){ var g=[], extra={6:{item:'hat_snowcap'},12:{furn:'tree'},18:{item:'paint_snow'},24:{coins:5000,furn:'lantern'},25:{coins:25000,item:'hat_santa_gold'}};
+   for(var d=1;d<=25;d++) g.push(Object.assign({coins:200+100*d},extra[d]||{})); return g; })()}};
 D.eventOn=function(id,now){ var e=D.EVENTS[id]; if(!e) return false; now=now||(root.NET&&root.NET.now?root.NET.now():Date.now()); return now>=Date.parse(e.start)&&now<Date.parse(e.end); };
 /* Spooky fish: only bite while Halloween is on, all over Home waters. They are not part of the index (so nobody misses out). */
 var HOME_FRESH={basslake:2,farmpond:2,walden:2,harlemmeer:2,lakefork:2,guntersville:2,lanier:2,clearlake:2,basslakeca:2,bigbear:2,neuse:2,newriver:2,davidson:2};
@@ -352,6 +356,13 @@ D.EVENT_SPECIES=[
   desc:'A pale, see-through carp that only shows up around Halloween. It glows faintly at night.'},
  {id:'pumpkinbass',name:"Jack-o'-lantern bass",event:'halloween',min:1,max:16,k:11.6,rate:90,act:'lowlight',look:'pumpkinbass',minWait:2,maxWait:0,baits:{jerk:4,crank:4,jig:3,minnow:2,worm:0.5},spots:{basslake:2,farmpond:1.5,lakefork:2,guntersville:2,clearlake:2,lanier:1.5,neuse:1.5,basslakeca:1.5},
   desc:'An orange bass with a grin carved down its side. Bites best when the light is low.'},
+ /* Christmas fish: all over Home waters for the whole event. */
+ {id:'peppermintperch',name:'Peppermint perch',event:'christmas',min:0.3,max:5,k:12,rate:60,act:'panfish',look:'peppermintperch',minWait:0,maxWait:0,baits:{worm:4,minnow:2,jig:2,spinner:2,spoon:2,fly:1},spots:HOME_FRESH,
+  desc:'Striped red and white like a candy cane. It turns up in Home waters every December and bites all day long.'},
+ {id:'snowtrout',name:'Snowflake trout',event:'christmas',min:0.5,max:22,k:13,rate:45,act:'lowlight',look:'snowtrout',minWait:5,maxWait:0,baits:{fly:5,spinner:4,minnow:3,jerk:2,crank:2,spoon:2,worm:1.5},spots:{basslake:1.5,farmpond:1.5,walden:2,harlemmeer:1.5,lakefork:1.5,guntersville:1.5,lanier:1.5,clearlake:1.5,basslakeca:2,bigbear:2,neuse:1.5,newriver:1.5,davidson:2},
+  desc:'An icy blue trout dusted with white, as if it had been snowed on. Bites best when the light is low.'},
+ {id:'rudolphgar',name:'Red-nosed gar',event:'christmas',min:2,max:45,k:18,rate:40,act:'night',look:'rudolphgar',minWait:10,maxWait:0,baits:{minnow:4,sucker:3,cut:3,crank:1,jerk:1},spots:{basslake:1.5,farmpond:1.5,walden:1.5,harlemmeer:1.5,lakefork:2,guntersville:2,lanier:1.5,clearlake:1.5,basslakeca:1.5,bigbear:1.5,neuse:2,newriver:1.5,davidson:1},
+  desc:'A long brown gar whose nose glows red in the dark. Old anglers say it leads the other fish home on Christmas Eve. A night fish.'},
  {id:'phantomdrum',name:'Phantom drum',event:'halloween',min:5,max:70,k:13,rate:70,act:'night',look:'phantomdrum',minWait:10,maxWait:0,baits:{cut:4,mullet:3,shrimp:2,worm:1},spots:{hatteras:2},
   desc:'A purple drum with a glowing green eyespot, said to haunt the surf at Cape Hatteras on Halloween nights.'}
 ];
@@ -533,9 +544,13 @@ D.DERBY={tz:'America/New_York',
   rotation:['largemouth','rainbow','channel','crappie','smallmouth','reddrum','carp','brown','striper','bluegill','walleye','bluefish'],
   prizes:[20000,8000,2500], entry:25, hat:'hat_derby',
   /* special weekends: the featured fish for that weekend instead of the rotation */
-  special:{'d2026-10-31':{sp:'ghostcarp',name:'Halloween Ghost Carp Derby'}},
+  special:{'d2026-10-31':{sp:'ghostcarp',name:'Halloween Ghost Carp Derby'},'d2026-12-05':{sp:'peppermintperch',name:'Peppermint Perch Derby'},'d2026-12-12':{sp:'snowtrout',name:'Snowflake Trout Derby'},
+    'd2026-12-19':{sp:'rudolphgar',name:'Red-Nosed Gar Christmas Derby'},'d2026-12-26':{sp:'peppermintperch',name:'Boxing Day Perch Derby'}},
   /* a hand-written tip for each featured fish (the derby page adds where, baits and times from the fish data) */
-  tips:{ghostcarp:'Ghost carp only show up for Halloween, in every freshwater spot in Home waters. They are night fish, so fish after dark (local time at the spot) with worms or cut bait, and let it soak: the longer the wait, the bigger the ghost.',
+  tips:{peppermintperch:'Peppermint perch are in every freshwater spot in Home waters this December and bite all day. Worms get the most bites; minnows, jigs and spinners left a little longer find the big candy canes.',
+    snowtrout:'Snowflake trout like low light: fish at dawn or dusk (local time at the spot). A dry fly or a spinner worked well gets quick ones, and a minnow left to soak finds the giants. Walden Pond, Big Bear and the Davidson River have the most.',
+    rudolphgar:'The red-nosed gar only feeds after dark, so fish at night (local time at the spot) with a minnow, a sucker or cut bait, and let it soak: the longer the wait, the bigger the gar. Lake Fork, Guntersville and the Neuse River have the most.',
+    ghostcarp:'Ghost carp only show up for Halloween, in every freshwater spot in Home waters. They are night fish, so fish after dark (local time at the spot) with worms or cut bait, and let it soak: the longer the wait, the bigger the ghost.',
     largemouth:'Big bass hide near cover and feed hardest at dawn and dusk. Jerkbaits and crankbaits get fast strikes from good ones; a minnow left to soak for a long time is how the real giants get caught.',
     rainbow:'Davidson River and Big Bear Lake are loaded with rainbows. A dry fly drifted without drag is the most fun, and a minnow left out longer finds the big ones.',
     channel:'Channel cats love smelly bait. Put cut bait out, be patient, and the longer it soaks the bigger the cat. Night is great.',
@@ -568,6 +583,11 @@ D.ITEMS=[
  {id:'hat_master',slot:'hat',name:'Master Angler crown',price:0,prize:true,hat:'crown',c:{Y:'#E8F6FF',y:'#8FB8D8',J:'#B07CFF',U:'#5CF08A'}},
  {id:'hat_dev',slot:'hat',name:'Dev crown',price:0,prize:true,dev:true,hat:'devcrown',c:{C:'#3CF0FF',Y:'#FFC94A',J:'#FF4D5E'}},
  {id:'hat_witch',slot:'hat',name:'Witch hat',price:400,event:'halloween',hat:'witch',c:{R:'#6A3A9A',r:'#4A2A6A',Y:'#FF9A1A'}},
+ {id:'hat_santa',slot:'hat',name:'Santa hat',price:500,event:'christmas',hat:'santa',c:{R:'#D8202A',W:'#FFFFFF',r:'#B01820'}},
+ {id:'hat_elf',slot:'hat',name:'Elf hat',price:400,event:'christmas',hat:'elf',c:{R:'#2E9A46',r:'#D8202A',Y:'#FFC94A'}},
+ {id:'hat_antlers',slot:'hat',name:'Reindeer antlers',price:450,event:'christmas',hat:'antlers',c:{R:'#8A5A30',r:'#D8202A'}},
+ {id:'hat_snowcap',slot:'hat',name:'Snowflake beanie',price:0,prize:true,hat:'beanie',c:{R:'#9CC8E4',W:'#FFFFFF',C:'#F4FBFF'}},
+ {id:'hat_santa_gold',slot:'hat',name:'Santa\'s own hat',price:0,prize:true,hat:'santa',c:{R:'#B01820',W:'#FFE7A0',r:'#8A1018'}},
  {id:'hat_pumpkin',slot:'hat',name:'Pumpkin head',price:650,event:'halloween',hat:'pumpkin',c:{R:'#F07A1A',k:'#2A1206',g:'#3A7A2A'}},
  {id:'hat_derby',slot:'hat',name:'Derby Champion cap',price:0,prize:true,hat:'champ',c:{B:'#C8302A',Y:'#FFC94A',b:'#7A1A16'}},
  {id:'hat_founder',slot:'hat',name:'Founder cap',price:0,prize:true,hat:'champ',c:{B:'#0A1530',Y:'#9FD3F2',b:'#14294C'}},
@@ -598,6 +618,9 @@ D.ITEMS=[
  {id:'coat_orange',slot:'coat',name:'Orange parka',price:0,c:{O:'#E8732A',o:'#B5521A',G:'#2B2F3A'}},
  {id:'coat_dev',slot:'coat',name:'Dev jacket',price:0,prize:true,dev:true,c:{O:'#0E1322',o:'#3CF0FF',G:'#FFC94A'}},
  {id:'coat_vampire',slot:'coat',name:'Vampire cape',price:550,event:'halloween',c:{O:'#151018',o:'#8A1020',G:'#C8202A'}},
+ {id:'coat_santa',slot:'coat',name:'Santa suit',price:600,event:'christmas',c:{O:'#D8202A',o:'#F4F4F4',G:'#1B1B24'}},
+ {id:'coat_sweater',slot:'coat',name:'Christmas sweater',price:450,event:'christmas',c:{O:{chk:['#2E7D3A','#B8302A']},o:'#F4F4F4',G:'#F4F4F4'}},
+ {id:'coat_elf',slot:'coat',name:'Elf tunic',price:400,event:'christmas',c:{O:'#2E9A46',o:'#1E6A30',G:'#FFC94A'}},
  {id:'coat_skeleton',slot:'coat',name:'Skeleton hoodie',price:450,event:'halloween',c:{O:'#1A1A22',o:'#E8E8E8',G:'#E8E8E8'}},
  {id:'coat_green',slot:'coat',name:'Fishing vest',price:200,c:{O:'#5E7F3A',o:'#3D5626',G:'#2B2F3A'}},
  {id:'coat_blue',slot:'coat',name:'Rain jacket',price:500,c:{O:'#2F7CD8',o:'#1D4F8C',G:'#2B2F3A'}},
@@ -623,7 +646,10 @@ D.ITEMS=[
  {id:'paint_pink',slot:'paint',name:'Bubblegum pink',price:500,paint:{H:'#E86AA8',h:'#F49AC8',S:'#FFFFFF'}},
  {id:'paint_gold',slot:'paint',name:'Solid gold',price:6500,paint:{H:'#C99A1A',h:'#FFD04A',S:'#FFF2B0'}},
  {id:'paint_pumpkin',slot:'paint',name:'Pumpkin patch',price:500,event:'halloween',paint:{H:'#E8701A',h:'#FF9A3A',S:'#1A0E06'}},
- {id:'paint_haunted',slot:'paint',name:'Haunted purple',price:650,event:'halloween',paint:{H:'#3A1A5A',h:'#5A2A8A',S:'#5CF08A'}}
+ {id:'paint_haunted',slot:'paint',name:'Haunted purple',price:650,event:'halloween',paint:{H:'#3A1A5A',h:'#5A2A8A',S:'#5CF08A'}},
+ {id:'paint_candy',slot:'paint',name:'Candy cane',price:600,event:'christmas',paint:{H:'#D8202A',h:'#F4F4F4',S:'#2E7D3A'}},
+ {id:'paint_evergreen',slot:'paint',name:'Evergreen and gold',price:600,event:'christmas',paint:{H:'#1F5E34',h:'#2E7D46',S:'#FFC94A'}},
+ {id:'paint_snow',slot:'paint',name:'Snowdrift white',price:0,prize:true,paint:{H:'#F4FBFF',h:'#C8DCEC',S:'#3FA7F0'}}
 ];
 D.SLOTS=[{id:'hat',name:'HATS'},{id:'coat',name:'COATS'},{id:'pants',name:'PANTS'},{id:'boots',name:'BOOTS'},{id:'skin',name:'SKIN'}];
 D.DEFAULT_OUTFIT={hat:'hat_red',coat:'coat_orange',pants:'pants_navy',boots:'boots_black',skin:'skin_1'};
@@ -697,6 +723,11 @@ D.REPORT_REASONS=[{id:'name',text:'Bad username'},{id:'realname',text:'Uses a re
 /* ---------- Lookups and the shared math. ---------- */
 /* Things the iPhone app 1.1 has never heard of (it carries its own copy of this file). The server hides them from that
    app, so it can't crash: a new spot shows as a nearby older spot, a new boat as the mega yacht, new-lure lines are hidden. */
+/* What the iPhone app 1.2 (and a web page left open since before the December 2026 update) has never heard of. The server shows such a
+   copy an older fish in place of a new one (species: new fish -> the fish it is shown as) and leaves the new clothes and paints out
+   of what it is told, so it cannot crash. A copy of the game says which version it is in the x-client-info header (js/net.js). */
+D.APP13={species:{peppermintperch:'perch',snowtrout:'rainbow',rudolphgar:'longnosegar'},
+  items:['hat_santa','hat_elf','hat_antlers','hat_snowcap','hat_santa_gold','hat_gus','hat_chef','hat_rex','hat_juno','coat_harlow','coat_lab','coat_pea','pants_work','hat_keeper','hat_curator','coat_fest','hat_earmuffs','coat_winter','hat_blossom','coat_slicker','hat_harlow','coat_parade','hat_bee','coat_hivis','hat_walt','hat_harvest','coat_flannel','coat_santa','coat_sweater','coat_elf','paint_candy','paint_evergreen','paint_snow']};
 D.APP12={spots:['santeecooper','toledobend','champlain','erie','salmonriver','thousandislands','kentuckylake','atchafalaya','islamorada','bocagrande','homer','fraser','cabo','tay','kariba','maryriver'],
   baits:['popper','walker','frog','buzz','spinnerbait','spinner','plastic','swimbait','spoon','bucktail','saltpopper','paddletail'],gear:['superyacht']};
 D.SP_BY_ID={}; D.ALL_SPECIES.forEach(function(s){ D.SP_BY_ID[s.id]=s; });

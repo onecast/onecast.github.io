@@ -253,6 +253,10 @@ alter table public.baits add column if not exists app_min text;
 alter table public.gear add column if not exists app_min text;
 alter table public.spots add column if not exists app_min text;
 alter table public.spots add column if not exists app_fallback text;
+-- newer than the iPhone app 1.2 (December 2026): a fish it does not know is shown to it as app_fallback; clothes and paints are left out
+alter table public.species add column if not exists app_min text;
+alter table public.species add column if not exists app_fallback text;
+alter table public.items add column if not exists app_min text;
 alter table public.baits add column if not exists snag numeric not null default 0;
 alter table public.lines add column if not exists snag_at timestamptz; -- the lure hangs up on the bottom at this moment
 alter table public.players alter column gear set default '{"line":0,"reel":0,"rod":0,"lines":1,"finder":0,"comfort":false,"methods":[],"boats":["paddle"],"boat":"paddle","lures":{}}';

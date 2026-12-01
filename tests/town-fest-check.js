@@ -5,7 +5,7 @@ const DB=process.env.OC_DB||'club_b', sql=q=>execFileSync('su',['postgres','-c',
 const B='http://localhost:'+(process.env.PORT||8810),Q='/?server='+B+'&key=test', SH=process.env.SHOTS||'/home/claude/shots/fest-';
 (async()=>{ const br=await chromium.launch(); const ctx=await br.newContext({viewport:{width:1280,height:800}}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
-  await ctx.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); }catch(e){} });
+  await ctx.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); localStorage.setItem('onecast.seenChristmas2026','1'); }catch(e){} });
   await p.goto(B+Q); await p.waitForTimeout(900); await p.fill('#nameIn','Reveler'); await p.keyboard.press('Enter'); await p.waitForTimeout(1800);
   const pid=await p.evaluate(()=>G.s.pid);
   try{

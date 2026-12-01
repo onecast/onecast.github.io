@@ -892,7 +892,7 @@ console.log('Harlow: rebuilding the town, the museum and the job board');
   ok(JSON.stringify(rpc('town_jobs',[P.pid,P.secret]).jobs)===JSON.stringify(r.jobs),'the same jobs all day');
   const Q=mk('Other2'); ok(JSON.stringify(rpc('town_jobs',[Q.pid,Q.secret]).jobs.map(j=>j.sp+j.npc))!==JSON.stringify(r.jobs.map(j=>j.sp+j.npc)),'another player gets different jobs');
   ok(r.jobs.every(j=>+sql(`select count(*) from spot_species ss join spots s on s.id=ss.spot where ss.species='${j.sp}' and s.region='home'`)>0),'only fish from waters you can reach');
-  const j=r.jobs[1]; ok(rpc('town_job_do',[P.pid,P.secret,1]).error==='you do not have enough of that fish in your bucket','you need the fish');
+  const j=r.jobs[1]; sql(`delete from fish where pid='${P.pid}'`); ok(rpc('town_job_do',[P.pid,P.secret,1]).error==='you do not have enough of that fish in your bucket','you need the fish');
   sql(`delete from fish where pid='${P.pid}'`); add(j.sp,j.n+1); const c2=coins(), f0=+sql(`select coalesce((town->'h'->'${j.npc}'->>'p')::int,0) from players where pid='${P.pid}'`);
   r=rpc('town_job_do',[P.pid,P.secret,1]); ok(r.pay===j.pay&&coins()===c2+j.pay&&nfish()===1&&r.jobs[1].done&&!r.jobs[0].done,'doing a job: paid, the fish are handed over, the job is ticked off');
   ok(+sql(`select (town->'h'->'${j.npc}'->>'p')::int from players where pid='${P.pid}'`)===f0+30&&r.friend===30,'and +30 friendship with whoever asked');
@@ -1078,6 +1078,81 @@ console.log('Harlow: the woods, cooking, mail and the end of the story');
   const c9=+sql(`select coins from players where pid='${P.pid}'`); r=rpc('town_page',[P.pid,P.secret]); ok(r.n===T.diary.pages&&r.done&&r.town.furn.k_diary===1&&r.coins===c9+T.diary.reward.coins,'the last page: the bound diary for your cabin and $20,000');
   sql(`update players set town=jsonb_set(town,'{diary,d}','"2020-01-01"') where pid='${P.pid}'`); ok(rpc('town_page',[P.pid,P.secret]).error==='you have found every page','and then there are no more');
   ok(rpc('town_ping',[P.pid,P.secret,'woods',100,100,0,null]).n!==undefined&&rpc('town_ping',[P.pid,P.secret,'dam',100,100,0,null]).n!==undefined,'the woods and the dam are places you can be seen');
+}
+
+console.log('christmas event');
+{
+  const setEv=(a,b)=>sql(`update config set v = jsonb_set(jsonb_set(v,'{christmas,start}','"${a}"'),'{christmas,end}','"${b}"') where k='events'`);
+  const at=d=>sql(`insert into config (k,v) values ('town_now','"${d}"') on conflict (k) do update set v=excluded.v`);
+  const P={pid:uuid(),secret:'x'.repeat(10)+uuid().replace(/-/g,'').slice(0,20)}; rpc('login',[P.pid,P.secret,'Jolly']); sql(`update players set coins=50000 where pid='${P.pid}'`);
+  const coins=()=>+sql(`select coins from players where pid='${P.pid}'`);
+  const xfish=(bait,per)=>sql(`select coalesce(string_agg(species||':'||n,','),'') from (select (oc_roll('basslake','${bait}',600,'${per}',false)).species, count(*) n from generate_series(1,600) group by 1) x where species in ('peppermintperch','snowtrout','rudolphgar')`);
+  try{
+  setEv('2020-01-01T00:00:00Z','2020-01-02T00:00:00Z');
+  ok(sql(`select oc_event_on('christmas')`)==='f'&&xfish('worm','day')==='','no Christmas fish when it is not Christmas');
+  ok(rpc('xmas_open',[P.pid,P.secret,1]).error==='the presents are only there at Christmas','and no presents');
+  ok(rpc('buy',[P.pid,P.secret,'item','hat_santa']).error==='that is only sold during the event','Santa hats are only sold at Christmas');
+  setEv('2020-01-01T00:00:00Z','2099-01-01T00:00:00Z');
+  let n=xfish('worm','day'); ok(/peppermintperch:(\d+)/.test(n)&&+/peppermintperch:(\d+)/.exec(n)[1]>20,'peppermint perch bite on worms by day in Home waters ('+n+')');
+  n=xfish('minnow','night'); ok(/rudolphgar:(\d+)/.test(n)&&+/rudolphgar:(\d+)/.exec(n)[1]>10,'the red-nosed gar comes out at night ('+n+')');
+  n=xfish('fly','dawn'); ok(/snowtrout:(\d+)/.test(n),'snowflake trout take a fly at dawn ('+n+')');
+  ok(rpc('buy',[P.pid,P.secret,'item','hat_santa']).items.includes('hat_santa')&&rpc('buy',[P.pid,P.secret,'item','coat_sweater']).items.includes('coat_sweater'),'a Santa hat and a Christmas sweater can be bought');
+  ok(rpc('buy',[P.pid,P.secret,'item','paint_candy']).items.includes('paint_candy')&&rpc('set_outfit',[P.pid,P.secret,{paint:'paint_candy',hat:'hat_santa'}]).paint==='paint_candy','and candy-cane boat paint');
+  ok(!!rpc('buy',[P.pid,P.secret,'item','hat_santa_gold']).error&&!!rpc('buy',[P.pid,P.secret,'item','paint_snow']).error,'the presents-only prizes cannot be bought');
+  ok(+sql(`select count(*) from oc_index_species('all') x where x in ('peppermintperch','snowtrout','rudolphgar')`)===0,'Christmas fish are not part of the index');
+  // a present a day
+  at('2026-12-03 10:00:00'); const c0=coins();
+  let r=rpc('xmas_open',[P.pid,P.secret,3]); ok(r.coins===c0+500&&r.stats.xmas[0]===3&&r.gift.coins===500,'December 3: today\'s present is $500');
+  ok(rpc('xmas_open',[P.pid,P.secret,3]).error==='you have already opened that one','each present once');
+  r=rpc('xmas_open',[P.pid,P.secret,1]); ok(r.coins===c0+500+300&&r.stats.xmas.length===2,'a day you missed can still be opened');
+  ok(rpc('xmas_open',[P.pid,P.secret,4]).error==='that one is for a later day','but not tomorrow\'s');
+  ok(rpc('xmas_open',[P.pid,P.secret,0]).error==='no such present'&&rpc('xmas_open',[P.pid,P.secret,26]).error==='no such present','25 presents, no more');
+  at('2026-12-25 09:00:00');
+  r=rpc('xmas_open',[P.pid,P.secret,6]); ok(r.items.includes('hat_snowcap'),'December 6: a snowflake beanie');
+  r=rpc('xmas_open',[P.pid,P.secret,12]); ok(r.town.furn.tree===1,'December 12: a tree for your cabin in Harlow');
+  r=rpc('xmas_open',[P.pid,P.secret,18]); ok(r.items.includes('paint_snow')&&rpc('set_outfit',[P.pid,P.secret,{paint:'paint_snow'}]).paint==='paint_snow','December 18: a boat paint you cannot buy');
+  const c1=coins(); r=rpc('xmas_open',[P.pid,P.secret,25]); ok(r.coins===c1+25000&&r.items.includes('hat_santa_gold'),'Christmas Day: Santa\'s own hat and $25,000');
+  ok(rpc('get_state',[P.pid,P.secret]).stats.xmas.length===6,'the game remembers which presents you have opened');
+  // the Christmas derbies
+  ok(sql(`select species from oc_derby_at('2026-12-19 12:00:00-05')`)==='rudolphgar'&&sql(`select species from oc_derby_at('2026-12-26 12:00:00-05')`)==='peppermintperch','the weekend before Christmas is the Red-Nosed Gar Derby, and Boxing Day is perch');
+  ok(!['peppermintperch','snowtrout','rudolphgar'].includes(sql(`select species from oc_derby_at('2027-01-09 12:00:00-05')`)),'and after New Year the usual fish are back');
+  sql(`delete from derbies where key='d2099-12-12'; insert into derbies (key,species,starts_at,ends_at) values ('d2099-12-12','largemouth','2099-12-12 05:00:00+00','2099-12-14 05:00:00+00');
+       update config set v=jsonb_set(v,'{special,d2099-12-12}','{"sp":"snowtrout"}') where k='derby';
+       update derbies d set species = c.v -> 'special' -> d.key ->> 'sp' from config c where c.k = 'derby' and (c.v -> 'special') ? d.key and d.starts_at > now() and d.species is distinct from (c.v -> 'special' -> d.key ->> 'sp');`);
+  ok(sql(`select species from derbies where key='d2099-12-12'`)==='snowtrout','a derby that was already set up for a special weekend is switched before it starts');
+  sql(`delete from derbies where key='d2099-12-12'; update config set v=v #- '{special,d2099-12-12}' where k='derby'`);
+  setEv('2020-01-01T00:00:00Z','2020-01-02T00:00:00Z'); ok(rpc('get_state',[P.pid,P.secret]).items.includes('hat_santa'),'you keep Christmas clothes after Christmas');
+  } finally { sql(`delete from config where k='town_now'`); sql(`update config set v = jsonb_set(v,'{christmas}', '${JSON.stringify(D.EVENTS.christmas)}'::jsonb) where k='events'`); }
+}
+
+console.log('older copies of the game (iPhone app 1.1 and 1.2) and the December things they do not know');
+{
+  const P={pid:uuid(),secret:'o'.repeat(10)+uuid().replace(/-/g,'').slice(0,20)}; rpc('login',[P.pid,P.secret,'OldPhone']);
+  const as=(hdr,fn,args)=>{ try{ const out=sql(`select set_config('request.headers','${JSON.stringify(hdr)}',false); select ${fn}(${args.map(lit).join(',')});`,'anon').split('\n').pop(); return JSON.parse(out); }catch(e){ const m=/ERROR:\s+([^\n]+)/.exec(e.stderr||e.message); return {error:(m?m[1]:String(e.message)).trim()}; } };
+  const v11={origin:'capacitor://localhost'}, v12={origin:'capacitor://localhost','x-client-info':'onecast/1.2'}, v13={origin:'capacitor://localhost','x-client-info':'onecast/1.3'}, web12={origin:'https://onecast.github.io','x-client-info':'onecast/1.2'};
+  ok(sql(`select set_config('request.headers','${JSON.stringify(v11)}',false); select oc_client_ver();`).split('\n').pop()==='1.1'&&sql(`select set_config('request.headers','${JSON.stringify(v12)}',false); select oc_client_ver();`).split('\n').pop()==='1.2'&&sql(`select set_config('request.headers','${JSON.stringify(v13)}',false); select oc_client_ver();`).split('\n').pop()==='1.3'&&sql(`select oc_client_ver() is null`)==='t','the server can tell which copy of the game is asking');
+  sql(`insert into fish (pid,species,lb,inches,bait,spot,period,caught_by) values ('${P.pid}','peppermintperch',3.2,14,'worm','basslake','day','${P.pid}'),('${P.pid}','snowtrout',14,28,'fly','basslake','dawn','${P.pid}'),('${P.pid}','rudolphgar',31,50,'minnow','basslake','night','${P.pid}'),('${P.pid}','bluegill',1,8,'worm','basslake','day','${P.pid}');
+       update players set items=items||'{hat_santa,coat_santa,paint_candy,hat_walt}', outfit=outfit||'{"hat":"hat_santa","coat":"coat_santa","paint":"paint_candy"}', journal=journal||'{"peppermintperch":{"n":1,"best":3.2},"bluegill":{"n":1,"best":1}}' where pid='${P.pid}'`);
+  const sps=s=>s.fish.map(f=>f.sp).sort().join(',');
+  let s=as(v13,'get_state',[P.pid,P.secret]); ok(sps(s)==='bluegill,peppermintperch,rudolphgar,snowtrout'&&s.outfit.hat==='hat_santa'&&s.outfit.paint==='paint_candy'&&s.items.includes('hat_walt')&&!!s.journal.peppermintperch,'an up-to-date copy sees everything as it is');
+  s=rpc('get_state',[P.pid,P.secret]); ok(sps(s)==='bluegill,peppermintperch,rudolphgar,snowtrout'&&s.outfit.paint==='paint_candy','and so does a copy that does not say (the website)');
+  for(const [name,h] of [['the iPhone app 1.2',v12],['the first iPhone app (1.1)',v11],['a web page left open since before the update',web12]]){
+    s=as(h,'get_state',[P.pid,P.secret]);
+    ok(sps(s)==='bluegill,longnosegar,perch,rainbow'&&s.fish.find(f=>f.sp==='perch').value===+sql(`select oc_fish_value('peppermintperch',3.2,null)`),name+' is shown Christmas fish as fish it knows (still worth what they are worth)');
+    ok(s.outfit.hat==='hat_red'&&s.outfit.coat==='coat_orange'&&!('paint' in s.outfit)&&!s.items.some(i=>D.APP13.items.includes(i))&&!s.journal.peppermintperch&&!!s.journal.bluegill,name+' is not told about clothes, paint or journal pages it cannot draw');
+  }
+  ok(+sql(`select count(*) from fish where pid='${P.pid}' and species='peppermintperch'`)===1&&sql(`select outfit->>'hat' from players where pid='${P.pid}'`)==='hat_santa','nothing is changed on the server: the website still shows it all');
+  ok(D.ITEMS.filter(i=>D.APP13.items.includes(i.id)).length===D.APP13.items.length&&+sql(`select count(*) from items where app_min='1.3'`)===D.APP13.items.length&&+sql(`select count(*) from species where app_min='1.3' and app_fallback is not null`)===3,'the list of December things is in the database');
+  const setEv=(a,b)=>sql(`update config set v = jsonb_set(jsonb_set(v,'{christmas,start}','"${a}"'),'{christmas,end}','"${b}"') where k='events'`);
+  try{ setEv('2020-01-01T00:00:00Z','2099-01-01T00:00:00Z');
+    sql(`delete from derbies where key='d2099-12-12'; insert into derbies (key,species,starts_at,ends_at) values ('d2099-12-12','peppermintperch',now()-interval '1 hour',now()+interval '1 day')`);
+    const dk=sql(`select key from oc_derby_at(now())`); sql(`update derbies set species='peppermintperch' where key='${dk}'`);
+    ok(as(v12,'get_derby',[P.pid]).sp==='perch'&&as(v13,'get_derby',[P.pid]).sp==='peppermintperch','the derby page of an old copy shows a fish it can draw');
+    sql(`delete from derbies where key='d2099-12-12' or key='${dk}'`);
+    // an old copy can still catch one (it sees a perch)
+    sql(`delete from lines where pid='${P.pid}'; insert into lines (pid,idx,spot,bait,cast_at,bite_at,species,lb,inches,variant,snap,legend_roll,wait_mins) values ('${P.pid}',0,'basslake','worm',now()-interval '10 minutes',now()-interval '1 minute','peppermintperch',2,12,null,false,1,9)`);
+    const r=as(v12,'reel_line',[P.pid,P.secret,0]); ok(r.result==='catch'&&r.fish.sp==='perch'&&+sql(`select count(*) from fish where pid='${P.pid}' and species='peppermintperch'`)===2,'an old copy can still catch a Christmas fish; it just sees a perch');
+  } finally { sql(`update config set v = jsonb_set(v,'{christmas}', '${JSON.stringify(D.EVENTS.christmas)}'::jsonb) where k='events'`); }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

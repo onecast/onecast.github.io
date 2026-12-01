@@ -5,7 +5,7 @@ const DB=process.env.OC_DB||'club_b', sql=q=>execFileSync('su',['postgres','-c',
 const B='http://localhost:'+(process.env.PORT||8810),Q='/?server='+B+'&key=test', SH=process.env.SHOTS||'/home/claude/shots/work-';
 (async()=>{ const br=await chromium.launch(); const ctx=await br.newContext({viewport:{width:1280,height:800}}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
-  await ctx.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); }catch(e){} });
+  await ctx.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); localStorage.setItem('onecast.seenChristmas2026','1'); }catch(e){} });
   await p.goto(B+Q); await p.waitForTimeout(900); await p.fill('#nameIn','Fixer'); await p.keyboard.press('Enter'); await p.waitForTimeout(1800);
   const pid=await p.evaluate(()=>G.s.pid); const add=(sp,n,lb)=>sql(`insert into fish (pid,species,lb,inches,bait,spot,period,caught_by) select '${pid}','${sp}',${lb||1},10,'worm','basslake','day','${pid}' from generate_series(1,${n})`);
   sql(`update players set coins=20000, prefs=prefs||'{"tut":99,"pwTip2":true}' where pid='${pid}'`); add('bluegill',7); add('perch',4); add('crappie',3); add('largemouth',1);

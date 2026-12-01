@@ -28,6 +28,9 @@ out.push('insert into config (k,v) values (\'town\','+j(D.TOWN)+') on conflict (
 out.push("update derbies d set species = (select v -> 'special' -> d.key ->> 'sp' from config where k = 'derby') where not awarded and (select v -> 'special' -> d.key ->> 'sp' from config where k = 'derby') is not null;");
 // what the iPhone app 1.1 doesn't know; a new spot shows there as the first older spot in its region
 out.push(D.APP12.spots.map(id=>{ const s=D.SPOT_BY_ID[id], old=x=>x.region===s.region&&D.APP12.spots.indexOf(x.id)<0, fb=D.SPOTS.find(x=>old(x)&&x.method===s.method)||D.SPOTS.find(old)||D.SPOT_BY_ID.basslake; return `update spots set app_min='1.2', app_fallback=${q(fb.id)} where id=${q(id)};`; }).join('\n'));
+out.push('update species set app_min=null, app_fallback=null; update items set app_min=null;');
+out.push(Object.keys(D.APP13.species).map(id=>`update species set app_min='1.3', app_fallback=${q(D.APP13.species[id])} where id=${q(id)};`).join('\n'));
+out.push(`update items set app_min='1.3' where id in (${D.APP13.items.map(q).join(',')});`);
 out.push(`update baits set app_min='1.2' where id in (${D.APP12.baits.map(q).join(',')}); update gear set app_min='1.2' where id in (${D.APP12.gear.map(q).join(',')});`);
 const key=process.argv[2]||null;
 out.push('');

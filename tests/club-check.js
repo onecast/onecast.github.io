@@ -5,7 +5,7 @@ const DB=process.env.OC_DB||'club_b', sql=q=>execFileSync('su',['postgres','-c',
 const B='http://localhost:'+(process.env.PORT||8810),Q='/?server='+B+'&key=test', SH=process.env.SHOTS||'/home/claude/shots/club-';
 async function player(br,name,vp,mob){ const ctx=await br.newContext({viewport:vp,isMobile:mob,hasTouch:mob,deviceScaleFactor:2}); const p=await ctx.newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message));
   await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
-  await ctx.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); }catch(e){} });
+  await ctx.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); localStorage.setItem('onecast.seenChristmas2026','1'); }catch(e){} });
   await p.goto(B+Q); await p.waitForTimeout(900); await p.fill('#nameIn',name); await p.keyboard.press('Enter'); await p.waitForTimeout(1800);
   p.pid=await p.evaluate(()=>G.s.pid); sql(`update players set coins=400000, prefs=prefs||'{"tut":99,"pwTip2":true}' where pid='${p.pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(600); return p; }
 const click=(p,txt)=>p.evaluate(t=>{ const b=[...document.querySelectorAll('#clubOv button, #confirmOv button')].find(b=>b.offsetParent&&b.textContent.trim().startsWith(t)); if(!b) throw new Error('no button '+t); b.click(); },txt);

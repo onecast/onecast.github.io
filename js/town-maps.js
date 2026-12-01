@@ -67,6 +67,7 @@ TW.MAPS.harlow=function(m){
   if(TW.festOn&&TW.festOn()){ m.put(O.flags,27,13,{fw:10,fh:1,solid:false,oy:-22,zo:400}); m.put(O.flags,27,22,{fw:10,fh:1,solid:false,oy:-22,zo:400}); m.put(O.stall,28,19,{fw:2,fh:1}); m.act(28,19,2,1,'LOOK AT THE FESTIVAL BOOTH',function(){ TW.festival(); });
     if(T.season==='winter'||T.season==='fall'){ m.put(O.bonfire,33,19,{glow:{r:44,y:8}}); m.act(33,19,1,1,'WARM UP BY THE FIRE',function(){ TW.say(null,'The whole town is out tonight. Somebody hands you a cup of something hot.'); }); } }
   m.put(function(){ return O.flowerbed(0); },28,13,{oy:-2}); m.put(function(){ return O.flowerbed(1); },29,13,{oy:-2});
+  if(D.eventOn&&D.eventOn('christmas')){ m.put(O.xmastree,30,14,{glow:{r:46,y:26}}); m.act(30,14,1,1,function(){ var n=UI.giftsWaiting?UI.giftsWaiting():0; return n?'OPEN YOUR PRESENT'+(n>1?'S ('+n+')':''):'LOOK AT THE CHRISTMAS TREE'; },function(){ UI.open('eventOv'); },{tall:3}); }
 
   // your cabin
   m.put(O.mailbox,12,28,{}); m.act(12,28,1,1,function(){ var n=TW.mailWaiting?TW.mailWaiting().length:0; return 'CHECK THE MAIL'+(n?' ('+n+')':''); },function(){ TW.mail(); });

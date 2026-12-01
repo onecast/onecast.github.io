@@ -288,7 +288,7 @@ S.draw=function(ms){
   /* sky */
   var BANDS=7; for(y=0;y<=horizonY;y++){ var k0=y/horizonY, bi=Math.floor(k0*BANDS), frac=k0*BANDS-bi, c0=rgb(mixC(sky[0],sky[1],Math.min(1,bi/BANDS))), c1=rgb(mixC(sky[0],sky[1],Math.min(1,(bi+1)/BANDS)));
     R(0,y,W,1,c0); if(frac>0.55){ ctx.fillStyle=c1; for(x=(y&1);x<W;x+=2) ctx.fillRect(x,y,1,1); } }
-  var spooky=root.OC&&root.OC.eventOn&&root.OC.eventOn('halloween');
+  var spooky=root.OC&&root.OC.eventOn&&root.OC.eventOn('halloween'), festive=root.OC&&root.OC.eventOn&&root.OC.eventOn('christmas');
   if(spooky){ var tint=lt<0.5?'rgba(90,30,140,'+(0.22*(1-lt*2)).toFixed(3)+')':'rgba(255,120,30,0.06)'; ctx.fillStyle=tint; ctx.fillRect(0,0,W,horizonY+1); }
   var aur=Math.max(0,(0.35-lt)/0.35), dayIdx=Math.floor(Date.now()/86400000);
   if(aur>0&&!storm&&(th.aurora||Math.abs(sp.lat)>52)&&hash(dayIdx+0.5)<0.75){
@@ -328,6 +328,7 @@ S.draw=function(ms){
   if(th.stream) drawStream(t,wt,lt,dkL);
   if(th.trees==='autumn') drawLeaves(t,wt,dk,h);
   if(spooky) drawSpooky(t,wt,dk,lt,m);
+  if(festive) drawFestive(t,wt,dk,lt,m,th);
   if(lt>0.2&&m!=='troll'){ ctx.fillStyle='rgba(220,240,255,'+(0.07*lt).toFixed(3)+')'; var lx=m==='ice'?holeX():m==='shore'?bobberX(0):Math.round(W/2)+10; for(i=0;i<3;i++){ var sw=3+i*2, off=(i-1)*6; ctx.beginPath(); ctx.moveTo(lx-sw+off*0.2,wt); ctx.lineTo(lx+sw+off*0.2,wt); ctx.lineTo(lx+sw*3+off*3,fy); ctx.lineTo(lx-sw*3+off*3,fy); ctx.closePath(); ctx.fill(); } }
   if(m!=='troll'&&m!=='deep'){
     var sed=shade(th.ice?'#2A3A3E':th.stream?'#6A6048':'#4A4030',0.15+dkL), sedHi=shade(th.ice?'#4A5A52':th.stream?'#9A8A68':'#6A5A40',0.15+dkL), rock=shade('#56606A',0.1+dkL);
@@ -470,9 +471,30 @@ S.draw=function(ms){
   /* weather */
   if(storm){ R(0,0,W,wt,'rgba(225,232,240,0.10)'); for(i=0;i<170;i++){ var wx3=Math.floor((hash(i*3.7)*W*1.5+t*(34+hash(i)*20))%(W*1.5))-W*0.25, wy3=Math.floor((hash(i*6.1)*(horizonY+6)+t*(16+hash(i+5)*10))%(horizonY+6)); P(Math.round(wx3+wy3*0.6)%W,wy3,'rgba(255,255,255,'+(0.55+0.4*hash(i+2)).toFixed(2)+')'); } }
   else if(th.snow){ for(i=0;i<36;i++){ var sxx=Math.floor((hash(i*2.3)*W+t*(3+hash(i)*4)+Math.sin(t+i)*3)%W), syy=Math.floor((hash(i*5.1)*horizonY+t*(6+hash(i+2)*6))%horizonY); P((sxx+W)%W,syy,'rgba(255,255,255,'+(0.5+0.4*hash(i+9)).toFixed(2)+')'); } }
+  if(festive){ if(!storm&&!th.snow&&th.sky!=='tropic'){ for(i=0;i<22;i++){ var fx3=Math.floor((hash(i*2.3)*W+t*(2+hash(i)*3)+Math.sin(t*0.8+i)*4)%W), fy3=Math.floor((hash(i*5.1)*horizonY+t*(5+hash(i+2)*5))%horizonY); P((fx3+W)%W,fy3,'rgba(255,255,255,'+(0.45+0.4*hash(i+9)).toFixed(2)+')'); } }
+    drawLights(t,lt); }
   if(rain){ for(i=0;i<90;i++){ var rx2=Math.floor((hash(i*2.9)*W+t*6)%W), ry2=Math.floor((hash(i*4.7)*wt+t*(60+hash(i)*30))%wt); R(rx2,ry2,1,3,'rgba(200,220,255,0.45)'); } }
   if(flash&&ms-flash<900){ ctx.fillStyle='rgba(255,220,120,'+(0.35*(1-(ms-flash)/900)).toFixed(3)+')'; ctx.fillRect(0,0,W,H); }
 };
+/* Christmas: little lit-up trees and a snowman along the far shore, Santa's sleigh crossing the sky at night,
+   and (drawn last, over everything) a string of coloured lights across the top of the picture. */
+var XTREE=["..Y..","..g..",".gag.",".ggg.","gbgcg","ggggg","..t.."], SNOWMAN=[".kk.",".ww.","wwow","wwww"], SLEIGH=["rr.......k.k.k.","rrw.....kkkkkkN","rrllllllk.k.k.."], BULBS=['#E5484D','#FFC94A','#5CF08A','#3FA7F0'];
+function drawFestive(t,wt,dk,lt,m,th){
+  var night=lt<0.45, i, cold=th.sky!=='tropic';
+  if(m!=='troll'&&m!=='deep'){ for(i=0;i<5;i++){ var px=Math.round(W*(0.07+0.19*i+0.05*hash(i*3.3))), py=horizonY-7, gc=shade('#2E7D46',dk*0.8);
+      var bulb=function(k){ return Math.floor(t*2+i+k)%3?BULBS[(i+k)%4]:gc; };
+      A.drawSprite(ctx,XTREE,{Y:night?'#FFF2B0':'#FFC94A',g:gc,a:bulb(0),b:bulb(1),c:bulb(2),t:shade('#5A3E22',dk)},px,py);
+      if(night){ ctx.fillStyle='rgba(255,220,120,0.10)'; ctx.fillRect(px-1,py-1,7,8); } }
+    if(cold&&!th.snow){ ctx.fillStyle='rgba(244,251,255,'+(0.85-dk*0.5).toFixed(2)+')'; ctx.fillRect(0,horizonY-1,W,1);                 // a dusting of snow on the far bank and in the trees
+      for(i=0;i<70;i++){ var qx=Math.floor(hash(i*7.31+2)*W), qy=horizonY-3-Math.floor(hash(i*3.17+5)*hash(i*1.9+1)*20); ctx.fillRect(qx,qy,hash(i+0.5)>0.6?2:1,1); } }
+    if(cold) A.drawSprite(ctx,SNOWMAN,{k:'#1B1B24',w:shade('#F4FBFF',dk*0.6),o:'#F07A1A'},Math.round(W*0.53),horizonY-4); }
+  if(night){ var cyc=(t*6+hash(4.4)*400)%(W+300); if(cyc<W+30){ var sx=Math.floor(cyc)-20, sy=Math.round(horizonY*0.2+Math.sin(t*0.8)*3); A.drawSprite(ctx,SLEIGH,{r:'#D8202A',w:'#F4F4F4',k:'#8A5A30',N:Math.floor(t*4)%2?'#FF6A4A':'#FF2A2A',l:'#C8A064'},sx,sy); } }
+}
+function drawLights(t,lt){ var night=lt<0.45;
+  for(var x=1;x<W;x+=5){ var bi=Math.floor(x/5), sag=1+Math.round(1.4*Math.sin(x*0.16)), on=Math.floor(t*1.5+bi)%4!==0;
+    ctx.fillStyle='rgba(18,28,40,0.7)'; ctx.fillRect(x,sag,5,1);
+    ctx.fillStyle=on?BULBS[bi%4]:'rgba(70,80,92,0.9)'; ctx.fillRect(x+2,sag+1,1,2);
+    if(on&&night){ ctx.fillStyle='rgba(255,240,200,0.12)'; ctx.fillRect(x+1,sag,3,4); } } }
 /* Halloween: jack-o'-lanterns along the far shore (they glow at night), bats, a drifting ghost and fog on the water */
 var PUMPKIN=["..g..","OOOOO","OYOYO","OOYOO"], BAT=[["k...k","kk.kk",".kkk."],[".....","kkkkk",".k.k."]], GHOST=[".www.","wkwkw","wwwww","wwwww","w.w.w"];
 function drawSpooky(t,wt,dk,lt,m){

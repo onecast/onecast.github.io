@@ -22,6 +22,7 @@ var PLAN={
  sixgill:{tail:'shark',dorsal:'back',mouth:0.14,slits:2}, grenadier:{tail:'eel',dorsal:'spiny',mouth:0.08},
  megalodon:{shark2:1,teeth:1},
  ghostcarp:{tail:'fork',dorsal:'long',whisk:1}, pumpkinbass:{tail:'square',dorsal:'spiny',mouth:0.2,jaw:1}, phantomdrum:{tail:'square',dorsal:'spiny',ocellus:1},
+ peppermintperch:{tail:'fork',dorsal:'spiny'}, snowtrout:{tail:'square',dorsal:'soft',adipose:1}, rudolphgar:{tail:'round',dorsal:'back',beak:1,rednose:1},
  brook:{tail:'square',dorsal:'soft',adipose:1}, chub:{tail:'fork',dorsal:'soft'},
  reddrum:{tail:'square',dorsal:'spiny',ocellus:1}, bluefish:{tail:'fork',dorsal:'spiny',mouth:0.15,jaw:1}, spot:{tail:'fork',dorsal:'spiny',mouth:0.05},
  croaker:{tail:'square',dorsal:'spiny',whisk:1}, pompano:{tail:'deepfork',dorsal:'soft'}, flounder:{tail:'fan',dorsal:'flat'}, spanish:{tail:'crescent',dorsal:'spiny',finlets:1},
@@ -172,6 +173,7 @@ A.fishGrid2=function(lk,plan,L,fx){
   }
   /* beak / bill */
   if(bill){ for(var bx=1;bx<=bill;bx++){ var by=Math.round(cy-half*0.15-bx*0.04); set(nose+bx,by,'d'); if(plan.beak&&bx<bill*0.7) set(nose+bx,by+1,'bel'); } }
+  if(plan.rednose){ var ry=Math.round(cy-half*0.15-bill*0.04); set(nose+bill,ry,'gem'); set(nose+bill-1,ry,'gem'); if(L>22){ set(nose+bill,ry-1,'glowE'); set(nose+bill+1,ry,'glowE'); } }
   /* tail */
   var tailTopY=tops[bodyStart], tailBotY=bots[bodyStart];
   for(x=x0;x<bodyStart;x++){

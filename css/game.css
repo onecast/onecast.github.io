@@ -829,3 +829,24 @@ body.in-town .tipbox,body.in-town .coach,body.in-town .app-banner{display:none}
 .letter p:last-child{margin-bottom:0}
 .chip.buff.ready{border-color:var(--gold)}
 .chip.buff.ready .t{color:var(--gold)}
+/* Christmas */
+body.christmas .logo b{color:#E5484D}
+body.christmas .d-title{color:#7CE08A}
+body.christmas .dialog{border-color:#B8302A}
+body.christmas .d-head{background-image:radial-gradient(circle at 5px 4px,#E5484D 2.4px,transparent 3px),radial-gradient(circle at 17px 4px,#FFC94A 2.4px,transparent 3px),radial-gradient(circle at 29px 4px,#5CF08A 2.4px,transparent 3px),radial-gradient(circle at 41px 4px,#3FA7F0 2.4px,transparent 3px);background-size:48px 9px;background-repeat:repeat-x;background-position:0 0;padding-top:12px}
+body.christmas .ev-fish,body.christmas .ev-box{background:#10281A;border-color:#2E7D3A}
+body.christmas .ev-intro b,body.christmas .ev-box b,body.christmas .ev-f b{color:#FF8A8D}
+body.christmas .item .ev-tag{background:#E5484D;color:#FFFFFF}
+.ev-box>span{display:block}
+.gift-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.gift{display:grid;gap:3px;justify-items:center;align-content:center;min-height:54px;padding:5px 2px;border:3px solid #2E7D3A;background:#10281A;color:var(--ice);cursor:pointer;font:inherit}
+.gift .gd{font:11px/1 var(--pixel);color:#FFC94A}
+.gift .gt{font:15px/1 var(--term);text-align:center;overflow-wrap:anywhere}
+.gift.can{background:#B8302A;border-color:#FFC94A;animation:giftPulse 1.4s ease-in-out infinite}
+.gift.can .gt{font:8px/1 var(--pixel);color:#FFFFFF}
+.gift.got{background:#0C1A12;border-color:#1E4A28;color:var(--muted);cursor:default}
+.gift.got .gd{color:#3F8A47}
+.gift.later{opacity:.55;cursor:default}
+.gift.big.later,.gift.big.can{border-style:double;border-width:5px}
+@keyframes giftPulse{50%{filter:brightness(1.25)}}
+@media (prefers-reduced-motion:reduce){ .gift.can{animation:none} }

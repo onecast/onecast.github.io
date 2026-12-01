@@ -5,7 +5,7 @@ const DB=process.env.OC_DB||'club_b', sql=q=>execFileSync('su',['postgres','-c',
 const B='http://localhost:'+(process.env.PORT||8810),Q='/?server='+B+'&key=test', SH=process.env.SHOTS||'/home/claude/shots/home-';
 async function open(br,name,vp,mob){ const ctx=await br.newContext({viewport:vp,isMobile:!!mob,hasTouch:!!mob,deviceScaleFactor:mob?2:1}); const p=await ctx.newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message));
   await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
-  await ctx.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); }catch(e){} });
+  await ctx.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); localStorage.setItem('onecast.seenChristmas2026','1'); }catch(e){} });
   await p.goto(B+Q); await p.waitForTimeout(900); await p.fill('#nameIn',name); await p.keyboard.press('Enter'); await p.waitForTimeout(1800);
   p.pid=await p.evaluate(()=>G.s.pid); sql(`update players set coins=100000, town='{"done":["diner","museum","shop"],"h":{"hank":{"p":40,"t":"2020-01-01"}}}', prefs=prefs||'{"tut":99,"pwTip2":true}' where pid='${p.pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(600);
   p.at=()=>p.evaluate(()=>({m:TOWN.map.id,t:TOWN._.plTile()}));

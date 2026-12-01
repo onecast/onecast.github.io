@@ -6,7 +6,7 @@ const B='http://localhost:'+(process.env.PORT||8810),Q='/?server='+B+'&key=test'
 const tap=async p=>{ await p.dispatchEvent('#lureBtn','pointerdown'); await p.dispatchEvent('#lureBtn','pointerup'); };
 (async()=>{ const br=await chromium.launch(), p=await br.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true}); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await p.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
-  await p.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); }catch(e){} });
+  await p.addInitScript(()=>{ try{ localStorage.setItem('onecast.appBannerClosed','1'); localStorage.setItem('onecast.seenChristmas2026','1'); }catch(e){} });
   await p.goto(B+Q); await p.waitForTimeout(900); await p.fill('#nameIn','TopwaterTester'); await p.keyboard.press('Enter'); await p.waitForTimeout(1500);
   const pid=await p.evaluate(()=>G.s.pid); sql(`update players set coins=5000, lure_check_at=100000, prefs=prefs||'{"tut":99,"pwTip2":true}' where pid='${pid}'`); await p.evaluate(()=>G.refresh(true)); await p.waitForTimeout(800);
   await p.evaluate(()=>UI.open('baitOv')); await p.waitForTimeout(400);

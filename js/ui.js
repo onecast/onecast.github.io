@@ -31,7 +31,7 @@ function renderMenu(){
   renderDaily();
   var list=$('menuList'); list.innerHTML='';
   var unread=newsUnread();
-  var items=(UI.eventOn&&UI.eventOn()?[['legend','HALLOWEEN EVENT',UI.eventBlurb(),'eventOv']]:[]).concat([
+  var items=(UI.eventOn&&UI.eventOn()?[['legend',UI.eventTitle()+(UI.giftsWaiting&&UI.giftsWaiting()?' · '+UI.giftsWaiting()+' PRESENT'+(UI.giftsWaiting()>1?'S':'')+' TO OPEN':''),UI.eventBlurb(),'eventOv']]:[]).concat([
     ['pail','YOUR FISH',G.s.fish.length+' fish, worth '+D.money(bucketValue()),'bucketOv'],
     ['map','WORLD MAP',G.spot().name+' · '+G.s.regions.length+' of 14 regions','mapOv'],
     ['legend','LEGENDS',legendBlurb(),'legendOv'],
@@ -195,7 +195,7 @@ function paintBox(cur){
   var pv=el('div','paint-pv'); var cv=A.boatCanvas(cur,D.GEAR_BY_ID[cur]&&D.GEAR_BY_ID[cur].lvl>=5?2:3,pick||null); cv.style.maxWidth='100%'; cv.style.height='auto'; pv.appendChild(cv); box.appendChild(pv);
   if(cur==='devboat') box.appendChild(el('p','note','The Dev Flagship keeps its own one-of-one paint. Take out another boat to see paint on it.'));
   var sw=el('div','paint-sw');
-  [{id:'',name:'Factory paint',price:0,paint:null}].concat(D.ITEMS.filter(function(i){ return i.slot==='paint'&&(!i.event||D.eventOn(i.event)||G.s.items.indexOf(i.id)>=0); })).forEach(function(it){
+  [{id:'',name:'Factory paint',price:0,paint:null}].concat(D.ITEMS.filter(function(i){ return i.slot==='paint'&&(!i.prize||G.s.items.indexOf(i.id)>=0)&&(!i.event||D.eventOn(i.event)||G.s.items.indexOf(i.id)>=0); })).forEach(function(it){
     var owned=!it.id||G.s.items.indexOf(it.id)>=0, b=el('button','sw'+(pick===it.id?' on':'')+(it.event?' event':'')); b.type='button'; b.title=it.name;
     var chip=el('span','chip-c'); var c=it.paint||{H:'#8A97A8',h:'#C8D2DE',S:'#F4F4F4'}; chip.style.background='linear-gradient(180deg,'+c.h+' 0 35%,'+c.H+' 35% 75%,'+(c.S||c.H)+' 75%)'; b.appendChild(chip);
     b.appendChild(el('span','sn',esc(it.name)+(it.event?' <i>'+esc(D.EVENTS[it.event].name.toUpperCase())+'</i>':'')));

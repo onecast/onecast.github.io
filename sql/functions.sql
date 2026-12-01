@@ -238,9 +238,31 @@ begin
   return k;
 end $$;
 
+-- Which copy of the game is asking? The first iPhone app (1.1) says nothing about itself; newer copies say "onecast/1.2", "onecast/1.3"...
+-- in x-client-info. null = cannot tell (treated as up to date).
+create or replace function public.oc_client_ver() returns numeric language plpgsql stable as $$
+declare h json; ci text;
+begin
+  begin h := current_setting('request.headers', true)::json; exception when others then return null; end;
+  if h is null then return null; end if;
+  ci := coalesce(h ->> 'x-client-info', '');
+  if ci ~ '^onecast/[0-9]+[.][0-9]+' then return substring(ci from '^onecast/([0-9]+[.][0-9]+)')::numeric; end if;
+  if coalesce(h ->> 'origin', '') like 'capacitor:%' then return 1.1; end if;
+  return null;
+end $$;
+-- A fish this copy of the game has never heard of is shown to it as an older fish it does know (species.app_fallback), so it cannot crash.
+create or replace function public.oc_app_sp(p_species text) returns text language plpgsql stable as $$
+declare s record;
+begin
+  select app_min, app_fallback into s from species where id = p_species;
+  if s.app_min is null then return p_species; end if;
+  if oc_client_ver() < s.app_min::numeric then return coalesce(s.app_fallback, p_species); end if;
+  return p_species;
+end $$;
+
 -- ============ json views ============
 create or replace function public.oc_fish_json(f public.fish) returns jsonb language sql stable as $$
-  select jsonb_build_object('id', f.id, 'sp', f.species, 'lb', f.lb, 'inches', f.inches, 'variant', f.variant, 'bait', f.bait, 'spot', f.spot, 'period', f.period,
+  select jsonb_build_object('id', f.id, 'sp', oc_app_sp(f.species), 'lb', f.lb, 'inches', f.inches, 'variant', f.variant, 'bait', f.bait, 'spot', f.spot, 'period', f.period,
     'at', f.caught_at, 'legend', f.legend_id, 'released', f.released, 'locked', f.locked_until, 'value', oc_fish_value(f.species, f.lb, f.variant),
     'mine', f.caught_by = f.pid, 'legendName', (select name from legends where id = f.legend_id), 'colors', (select colors from legends where id = f.legend_id));
 $$;
@@ -253,7 +275,7 @@ $$;
 
 create or replace function public.oc_line_json(ln public.lines, finder int) returns jsonb language sql stable as $$
   select jsonb_build_object('idx', ln.idx, 'spot', ln.spot, 'bait', ln.bait, 'castAt', ln.cast_at, 'biteAt', ln.bite_at, 'snagAt', ln.snag_at,
-    'peekSp', case when finder >= 1 then ln.species end, 'peekLb', case when finder >= 2 then ln.lb end,
+    'peekSp', case when finder >= 1 then oc_app_sp(ln.species) end, 'peekLb', case when finder >= 2 then ln.lb end,
     'legendNear', case when finder >= 3 then exists (select 1 from legends l where l.spot = ln.spot and l.active and l.owner_pid is null and l.bait = ln.bait
         and l.period = oc_period(ln.bite_at, (select tz from spots where id = ln.spot)) and coalesce(ln.wait_mins, extract(epoch from (ln.bite_at - ln.cast_at)) / 60) >= l.min_wait and ln.legend_roll < 1.0 / oc_legend_odds(l)) else false end);
 $$;
@@ -273,8 +295,20 @@ create or replace function public.oc_app_spot(p_spot text) returns text language
 create or replace function public.oc_app_boat(p_boat text) returns text language sql stable as $$
   select case when oc_old_app() and exists (select 1 from gear where id = p_boat and app_min is not null) then 'yacht' else p_boat end $$;
 create or replace function public.oc_app_state(st jsonb) returns jsonb language plpgsql stable as $$
-declare g jsonb;
+declare g jsonb; v numeric := oc_client_ver(); o jsonb; k text;
 begin
+  if v is null then return st; end if;
+  -- clothes, paints and fish newer than this copy of the game: it is not told it owns them, it wears what it wore before, and they are not in its journal
+  if exists (select 1 from items where app_min is not null and app_min::numeric > v) then
+    o := st -> 'outfit';
+    for k in select e.key from jsonb_each_text(coalesce(o, '{}'::jsonb)) e join items x on x.id = e.value where x.app_min is not null and x.app_min::numeric > v loop
+      o := case when k = 'paint' then o - 'paint' else o || jsonb_build_object(k, case k when 'hat' then 'hat_red' when 'coat' then 'coat_orange' when 'pants' then 'pants_navy' when 'boots' then 'boots_black' else 'skin_1' end) end;
+    end loop;
+    st := st || jsonb_build_object('outfit', o, 'items', (select coalesce(jsonb_agg(i), '[]'::jsonb) from jsonb_array_elements_text(st -> 'items') i where not exists (select 1 from items x where x.id = i and x.app_min is not null and x.app_min::numeric > v)));
+  end if;
+  if exists (select 1 from species where app_min is not null and app_min::numeric > v) then
+    st := st || jsonb_build_object('journal', (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(coalesce(st -> 'journal', '{}'::jsonb)) e where not exists (select 1 from species s where s.id = e.key and s.app_min is not null and s.app_min::numeric > v)));
+  end if;
   if not oc_old_app() then return st; end if;
   g := st -> 'gear';
   if g is not null then
@@ -688,7 +722,7 @@ begin
   end if;
   if ln.lb > test and ln.snap then
     update players set stats = jsonb_set(stats, '{snaps}', to_jsonb(coalesce((stats ->> 'snaps')::int, 0) + 1)) where pid = p_pid;
-    return jsonb_build_object('result', 'snap', 'sp', ln.species, 'lb', ln.lb, 'test', test, 'now', now());
+    return jsonb_build_object('result', 'snap', 'sp', oc_app_sp(ln.species), 'lb', ln.lb, 'test', test, 'now', now());
   end if;
   insert into fish (pid, species, lb, inches, variant, bait, spot, period, caught_by)
     values (p_pid, ln.species, ln.lb, ln.inches, ln.variant, ln.bait, ln.spot, per, p_pid) returning * into f;
@@ -802,7 +836,7 @@ begin
   best := greatest(coalesce(prev, 0), f.lb);
   select count(*) + 1 into rk from derby_entries e join players p on p.pid = e.pid where e.derby = d.key and not p.hidden and not p.banned and not p.no_board and (e.lb > best or (e.lb = best and e.pid <> p_pid and e.caught_at < (select caught_at from derby_entries where derby = d.key and pid = p_pid)));
   select count(*) into n from derby_entries where derby = d.key;
-  return jsonb_build_object('key', d.key, 'sp', d.species, 'lb', f.lb, 'best', best, 'improved', prev is null or f.lb > prev, 'first', prev is null, 'rank', rk, 'entrants', n);
+  return jsonb_build_object('key', d.key, 'sp', oc_app_sp(d.species), 'lb', f.lb, 'best', best, 'improved', prev is null or f.lb > prev, 'first', prev is null, 'rank', rk, 'entrants', n);
 end $$;
 
 -- The derby page: this weekend's (or the next) derby, the live top 10, your place, and last weekend's winners.
@@ -822,9 +856,9 @@ begin
       into me from derby_entries e where e.derby = d.key and e.pid = p_pid;
   end if;
   select * into last from derbies where awarded and key < d.key order by key desc limit 1;
-  return jsonb_build_object('key', d.key, 'sp', d.species, 'startsAt', d.starts_at, 'endsAt', d.ends_at, 'live', now() >= d.starts_at and now() < d.ends_at,
+  return jsonb_build_object('key', d.key, 'sp', oc_app_sp(d.species), 'startsAt', d.starts_at, 'endsAt', d.ends_at, 'live', now() >= d.starts_at and now() < d.ends_at,
     'board', board, 'entrants', n, 'me', me, 'prizes', cfg -> 'prizes', 'entry', cfg -> 'entry',
-    'last', case when last.key is null then null else jsonb_build_object('key', last.key, 'sp', last.species, 'results', last.results) end, 'now', now());
+    'last', case when last.key is null then null else jsonb_build_object('key', last.key, 'sp', oc_app_sp(last.species), 'results', last.results) end, 'now', now());
 end $$;
 
 create or replace function public.oc_fmt_lb(lb numeric) returns text language plpgsql immutable as $$
@@ -985,7 +1019,7 @@ begin
     'members', (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name, 'tag', p.tag, 'outfit', p.outfit, 'host', p.pid = v_host, 'online', p.last_seen > now() - interval '5 minutes',
         'lines', (select coalesce(jsonb_agg(jsonb_build_object('idx', l.idx, 'bait', l.bait, 'castAt', l.cast_at, 'biteAt', l.bite_at) order by l.idx), '[]'::jsonb) from lines l where l.pid = p.pid
                   and not (oc_old_app() and exists (select 1 from baits x where x.id = l.bait and x.app_min is not null))),
-        'recent', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'sp', f.species, 'lb', f.lb, 'variant', f.variant, 'legend', f.legend_id, 'at', f.caught_at) order by f.caught_at desc), '[]'::jsonb)
+        'recent', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'sp', oc_app_sp(f.species), 'lb', f.lb, 'variant', f.variant, 'legend', f.legend_id, 'at', f.caught_at) order by f.caught_at desc), '[]'::jsonb)
                    from (select * from fish where pid = p.pid and caught_at > now() - interval '15 minutes' order by caught_at desc limit 5) f)) order by (p.pid = v_host) desc, p.name), '[]'::jsonb)
       from players p where p.pid = v_host or p.pid in (select cc.guest from crews cc where cc.host = v_host and cc.status = 'aboard')),
     'invites', (select coalesce(jsonb_agg(jsonb_build_object('host', c2.host, 'name', h.name || '#' || h.tag, 'spot', oc_app_spot(h.spot), 'boat', oc_app_boat(h.gear ->> 'boat'))), '[]'::jsonb)
@@ -1320,7 +1354,7 @@ declare since timestamptz;
 begin
   since := case p_period when 'season' then date_trunc('month', now() at time zone 'UTC') at time zone 'UTC' when 'week' then date_trunc('week', now() at time zone 'UTC') at time zone 'UTC' else '2000-01-01'::timestamptz end;
   return (select coalesce(jsonb_agg(r order by (r ->> 'lb')::numeric desc), '[]'::jsonb) from (
-    select jsonb_build_object('pid', x.pid, 'name', x.name, 'tag', x.tag, 'sp', x.species, 'lb', x.lb, 'inches', x.inches, 'variant', x.variant, 'bait', x.bait, 'spot', x.spot, 'period', x.period, 'at', x.caught_at, 'fish', x.id, 'founder', x.founder, 'champ', x.champ,
+    select jsonb_build_object('pid', x.pid, 'name', x.name, 'tag', x.tag, 'sp', oc_app_sp(x.species), 'lb', x.lb, 'inches', x.inches, 'variant', x.variant, 'bait', x.bait, 'spot', x.spot, 'period', x.period, 'at', x.caught_at, 'fish', x.id, 'founder', x.founder, 'champ', x.champ,
       'reactions', (select coalesce(jsonb_object_agg(sticker, n), '{}'::jsonb) from (select sticker, count(*) n from reactions where fish_id = x.id group by sticker) q)) as r
     from (
       select distinct on (f.pid, (case when p_species is null then f.species else '' end)) f.*, p.name, p.tag, p.founder, p.champ
@@ -1363,7 +1397,7 @@ declare k text;
 begin
   k := oc_ensure_season();
   return jsonb_build_object('key', k, 'endsAt', (date_trunc('month', now() at time zone 'UTC') + interval '1 month') at time zone 'UTC', 'prizes', '[25000,15000,8000]'::jsonb, 'top10', 2000,
-    'hall', (select coalesce(jsonb_agg(jsonb_build_object('season', h.season, 'rank', h.rank, 'name', h.name, 'tag', h.tag, 'sp', h.species, 'lb', h.lb, 'prize', h.prize) order by h.season desc, h.rank), '[]'::jsonb) from hall_of_fame h),
+    'hall', (select coalesce(jsonb_agg(jsonb_build_object('season', h.season, 'rank', h.rank, 'name', h.name, 'tag', h.tag, 'sp', oc_app_sp(h.species), 'lb', h.lb, 'prize', h.prize) order by h.season desc, h.rank), '[]'::jsonb) from hall_of_fame h),
     'players', (select count(*) from players where not banned), 'now', now());
 end $$;
 
@@ -2488,6 +2522,26 @@ begin
   return jsonb_build_object('until', v_until, 'town', t, 'now', now());
 end $$;
 
+-- ============ Christmas ============
+-- A present a day until Christmas Day (config events -> christmas -> gifts, counted from giftsFrom in Eastern time).
+-- A day you missed can still be opened later, for as long as the event is on. players.stats.xmas: [days opened]
+create or replace function public.xmas_open(p_pid uuid, p_secret text, p_day int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; ev jsonb; gift jsonb; opened jsonb;
+begin
+  p := oc_auth(p_pid, p_secret);
+  select v -> 'christmas' into ev from config where k = 'events';
+  if ev is null or not oc_event_on('christmas') then perform oc_fail('the presents are only there at Christmas'); end if;
+  if p_day is null or p_day < 1 or (ev -> 'gifts' -> (p_day - 1)) is null then perform oc_fail('no such present'); end if;
+  gift := ev -> 'gifts' -> (p_day - 1);
+  if oc_town_now()::date < (ev ->> 'giftsFrom')::date + (p_day - 1) then perform oc_fail('that one is for a later day'); end if;
+  opened := coalesce(p.stats -> 'xmas', '[]'::jsonb);
+  if opened @> to_jsonb(p_day) then perform oc_fail('you have already opened that one'); end if;
+  update players set stats = stats || jsonb_build_object('xmas', opened || to_jsonb(p_day)) where pid = p_pid;
+  perform oc_town_grant(p_pid, gift);
+  select * into p from players where pid = p_pid;
+  return jsonb_build_object('day', p_day, 'gift', gift, 'coins', p.coins, 'items', to_jsonb(p.items), 'stats', p.stats, 'town', p.town);
+end $$;
+
 -- ============ permissions ============
 do $$ declare r record; begin
   for r in select p.proname, pg_get_function_identity_arguments(p.oid) args from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'oc\_%' or p.proname in ('login','get_state','set_prefs','set_outfit','set_name','claim_founder','cast_line','reel_line','lure_strike','lure_lose','sell_fish','buy','travel','release_legend','friend_request','friend_respond','trade_open','get_trade','trade_set','trade_ready','trade_confirm','trade_cancel','get_trade_history','react','report_player','block_player','claim_index','get_guide','suggest_lake','get_board','get_news','get_legends','get_profile','get_season','get_world','set_boat','crew_invite','crew_respond','crew_leave','get_crew','set_password','login_password','delete_account','admin_overview','admin_find','admin_player','admin_report','admin_suggestion','admin_news')) loop
@@ -2497,6 +2551,18 @@ do $$ declare r record; begin
 end $$;
 
 select oc_ensure_season();
+
+-- Special derby weekends: if a coming weekend's derby was already set up with the usual fish, switch it (only before it starts).
+update derbies d set species = c.v -> 'special' -> d.key ->> 'sp' from config c
+  where c.k = 'derby' and (c.v -> 'special') ? d.key and d.starts_at > now() and d.species is distinct from (c.v -> 'special' -> d.key ->> 'sp');
+
+-- Christmas 2026: one World News post when the event goes live (only once, and only while it is on).
+do $$ begin
+  if oc_event_on('christmas') and not exists (select 1 from config where k = 'news_christmas2026') then
+    perform oc_news('notice', null, 'Merry Christmas! There are lights on every shore, three Christmas fish in Home waters (peppermint perch, snowflake trout and the red-nosed gar), Santa hats and candy-cane boat paint in the shops, and a present to open every day until Christmas Day. Look for CHRISTMAS EVENT in the menu (on the website now, and in the iPhone app after its next update).', '{}'::jsonb);
+    insert into config (k, v) values ('news_christmas2026', 'true'::jsonb);
+  end if;
+end $$;
 
 -- December 2026: one World News post the first time this version of the server is installed.
 do $$ begin
