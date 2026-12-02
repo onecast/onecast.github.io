@@ -42,7 +42,7 @@ function rules(d){ var P=d.prizes||D.DERBY.prizes, E=d.entry!=null?d.entry:D.DER
     'Only your <b>single biggest</b> one counts. You can sell it, it stays entered.',
     'Legends do not count. Ties go to whoever caught it first.',
     'Prizes are paid automatically after the derby ends.'].map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ul>'+
-    '<div class="derby-prizes"><div><b>1ST</b>'+D.money(P[0])+'<small>+ Derby Champion cap</small></div><div><b>2ND</b>'+D.money(P[1])+'</div><div><b>3RD</b>'+D.money(P[2])+'</div><div><b>EVERYONE</b>'+D.money(E)+'<small>just for entering</small></div></div>'; }
+    '<div class="derby-prizes"><div><b>1ST</b>'+D.money(P[0])+'<small>+ Derby Champion cap</small></div><div><b>2ND</b>'+D.money(P[1])+'</div><div><b>3RD</b>'+D.money(P[2])+'</div>'+(P.length>3?'<div><b>4TH-10TH</b>'+(P[3]===P[P.length-1]?D.money(P[3]):D.money(P[P.length-1])+' to '+D.money(P[3]))+'</div>':'')+'<div><b>EVERYONE</b>'+D.money(E)+'<small>just for entering</small></div></div>'; }
 function render(){
   var body=$('derbyBody'); if(!derby) body.innerHTML='<p class="note">Loading the derby...</p>';
   load(true).then(function(d){ body.innerHTML=''; var now=N.now(), g=G();

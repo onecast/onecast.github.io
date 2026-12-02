@@ -850,3 +850,4 @@ body.christmas .item .ev-tag{background:#E5484D;color:#FFFFFF}
 .gift.big.later,.gift.big.can{border-style:double;border-width:5px}
 @keyframes giftPulse{50%{filter:brightness(1.25)}}
 @media (prefers-reduced-motion:reduce){ .gift.can{animation:none} }
+.derby-prizes div:last-child:nth-child(odd){grid-column:1/-1}

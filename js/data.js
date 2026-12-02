@@ -542,7 +542,8 @@ D.CLUBS={max:20,create:5000,lodge:[75000,400000,1500000,7500000,40000000],prizes
 D.LODGE_NAMES=['Campsite','Fishing shack','Log cabin','Lake house','Grand lodge','Legendary lodge'];
 D.DERBY={tz:'America/New_York',
   rotation:['largemouth','rainbow','channel','crappie','smallmouth','reddrum','carp','brown','striper','bluegill','walleye','bluefish'],
-  prizes:[20000,8000,2500], entry:25, hat:'hat_derby',
+  /* prizes: 1st, 2nd, 3rd ... 10th. entry: what everyone who entered gets on top. */
+  prizes:[100000,50000,25000,10000,10000,5000,5000,5000,5000,5000], entry:500, hat:'hat_derby',
   /* special weekends: the featured fish for that weekend instead of the rotation */
   special:{'d2026-10-31':{sp:'ghostcarp',name:'Halloween Ghost Carp Derby'},'d2026-12-05':{sp:'peppermintperch',name:'Peppermint Perch Derby'},'d2026-12-12':{sp:'snowtrout',name:'Snowflake Trout Derby'},
     'd2026-12-19':{sp:'rudolphgar',name:'Red-Nosed Gar Christmas Derby'},'d2026-12-26':{sp:'peppermintperch',name:'Boxing Day Perch Derby'}},

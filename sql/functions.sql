@@ -795,7 +795,7 @@ begin
   return d;
 end $$;
 
--- Pays out every derby that has ended: prizes for the top 3 (and the cap for 1st), a little something for everyone who entered.
+-- Pays out every derby that has ended: prizes for the top 10 (and the cap for 1st), a little something for everyone who entered.
 create or replace function public.oc_derby_award() returns void language plpgsql as $$
 declare d public.derbies; cfg jsonb; rec record; rk int; res jsonb; prize bigint; sp text; hat text;
 begin
