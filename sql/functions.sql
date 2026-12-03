@@ -2027,6 +2027,10 @@ begin
   if v_item is not null and not exists (select 1 from items i where i.id = v_item) then v_item := null; end if;
   update players pl set coins = pl.coins + coalesce((p_reward ->> 'coins')::bigint, 0),
     items = case when v_item is not null and not (v_item = any(pl.items)) then array_append(pl.items, v_item) else pl.items end where pl.pid = p_pid;
+  -- several things to wear at once ("items": [...])
+  if jsonb_typeof(p_reward -> 'items') = 'array' then
+    update players pl set items = pl.items || array(select x from jsonb_array_elements_text(p_reward -> 'items') x where exists (select 1 from items i where i.id = x) and not (x = any(pl.items))) where pl.pid = p_pid;
+  end if;
 end $$;
 
 -- Put fish and coins into a project. Fish that the project does not need (or has enough of) are left in your bucket.
@@ -2555,6 +2559,22 @@ select oc_ensure_season();
 -- Special derby weekends: if a coming weekend's derby was already set up with the usual fish, switch it (only before it starts).
 update derbies d set species = c.v -> 'special' -> d.key ->> 'sp' from config c
   where c.k = 'derby' and (c.v -> 'special') ? d.key and d.starts_at > now() and d.species is distinct from (c.v -> 'special' -> d.key ->> 'sp');
+
+-- Christmas 2026: the presents were made bigger on December 2. Anyone who had already opened one gets the difference (once).
+do $$
+declare ev jsonb; r record; d int; g jsonb; old bigint;
+begin
+  select v -> 'christmas' into ev from config where k = 'events';
+  if ev is null or ev -> 'oldGift' is null or exists (select 1 from config where k = 'xmas_topup2026') then return; end if;
+  for r in select pid, stats -> 'xmas' as days from players where jsonb_typeof(stats -> 'xmas') = 'array' loop
+    for d in select x::int from jsonb_array_elements_text(r.days) x loop
+      g := ev -> 'gifts' -> (d - 1); if g is null then continue; end if;
+      old := (ev -> 'oldGift' ->> 'base')::bigint + (ev -> 'oldGift' ->> 'perDay')::bigint * d;
+      perform oc_town_grant(r.pid, (g - 'coins' - 'furn') || jsonb_build_object('coins', greatest(0, coalesce((g ->> 'coins')::bigint, 0) - old)));
+    end loop;
+  end loop;
+  insert into config (k, v) values ('xmas_topup2026', 'true'::jsonb);
+end $$;
 
 -- Christmas 2026: one World News post when the event goes live (only once, and only while it is on).
 do $$ begin

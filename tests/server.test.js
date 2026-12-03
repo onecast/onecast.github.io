@@ -1102,17 +1102,27 @@ console.log('christmas event');
   ok(+sql(`select count(*) from oc_index_species('all') x where x in ('peppermintperch','snowtrout','rudolphgar')`)===0,'Christmas fish are not part of the index');
   // a present a day
   at('2026-12-03 10:00:00'); const c0=coins();
-  let r=rpc('xmas_open',[P.pid,P.secret,3]); ok(r.coins===c0+500&&r.stats.xmas[0]===3&&r.gift.coins===500,'December 3: today\'s present is $500');
+  let r=rpc('xmas_open',[P.pid,P.secret,3]); ok(r.coins===c0+3000&&r.stats.xmas[0]===3&&r.items.includes('hat_snowcap'),'December 3: $3,000 and a snowflake beanie');
   ok(rpc('xmas_open',[P.pid,P.secret,3]).error==='you have already opened that one','each present once');
-  r=rpc('xmas_open',[P.pid,P.secret,1]); ok(r.coins===c0+500+300&&r.stats.xmas.length===2,'a day you missed can still be opened');
+  r=rpc('xmas_open',[P.pid,P.secret,1]); ok(r.coins===c0+3000+1000&&r.stats.xmas.length===2,'a day you missed can still be opened ($1,000)');
   ok(rpc('xmas_open',[P.pid,P.secret,4]).error==='that one is for a later day','but not tomorrow\'s');
   ok(rpc('xmas_open',[P.pid,P.secret,0]).error==='no such present'&&rpc('xmas_open',[P.pid,P.secret,26]).error==='no such present','25 presents, no more');
   at('2026-12-25 09:00:00');
-  r=rpc('xmas_open',[P.pid,P.secret,6]); ok(r.items.includes('hat_snowcap'),'December 6: a snowflake beanie');
-  r=rpc('xmas_open',[P.pid,P.secret,12]); ok(r.town.furn.tree===1,'December 12: a tree for your cabin in Harlow');
-  r=rpc('xmas_open',[P.pid,P.secret,18]); ok(r.items.includes('paint_snow')&&rpc('set_outfit',[P.pid,P.secret,{paint:'paint_snow'}]).paint==='paint_snow','December 18: a boat paint you cannot buy');
-  const c1=coins(); r=rpc('xmas_open',[P.pid,P.secret,25]); ok(r.coins===c1+25000&&r.items.includes('hat_santa_gold'),'Christmas Day: Santa\'s own hat and $25,000');
-  ok(rpc('get_state',[P.pid,P.secret]).stats.xmas.length===6,'the game remembers which presents you have opened');
+  r=rpc('xmas_open',[P.pid,P.secret,7]); ok(r.town.furn.tree===1,'December 7: a tree for your cabin in Harlow');
+  r=rpc('xmas_open',[P.pid,P.secret,9]); ok(r.items.includes('pants_candy')&&rpc('set_outfit',[P.pid,P.secret,{pants:'pants_candy'}]).pants==='pants_candy','December 9: candy cane pants, and they can be worn');
+  r=rpc('xmas_open',[P.pid,P.secret,15]); ok(r.items.includes('paint_snow')&&rpc('set_outfit',[P.pid,P.secret,{paint:'paint_snow'}]).paint==='paint_snow','December 15: a boat paint you cannot buy');
+  let c1=coins(); r=rpc('xmas_open',[P.pid,P.secret,24]); ok(r.coins===c1+100000&&r.items.includes('paint_sleigh'),'Christmas Eve: $100,000 and Santa\'s sleigh paint');
+  c1=coins(); r=rpc('xmas_open',[P.pid,P.secret,25]); ok(r.coins===c1+500000&&r.items.includes('hat_santa_gold')&&r.items.includes('coat_santa_gold'),'Christmas Day: $500,000, Santa\'s own hat and Santa\'s own suit');
+  ok(D.ITEMS.filter(i=>i.prize&&D.EVENTS.christmas.gifts.some(g=>g.item===i.id||(g.items||[]).includes(i.id))).every(i=>!!rpc('buy',[P.pid,P.secret,'item',i.id]).error),'none of the present-only prizes can be bought');
+  ok(rpc('get_state',[P.pid,P.secret]).stats.xmas.length===7,'the game remembers which presents you have opened');
+  // players who opened a present before they were made bigger get the difference, once
+  const Q={pid:uuid(),secret:'q'.repeat(10)+uuid().replace(/-/g,'').slice(0,20)}; rpc('login',[Q.pid,Q.secret,'EarlyBird']);
+  sql(`update players set stats=stats||'{"xmas":[1,2,3]}' where pid='${Q.pid}'; delete from config where k='xmas_topup2026'`);
+  const q0=+sql(`select coins from players where pid='${Q.pid}'`);
+  const topup=()=>sql(`do $$ declare ev jsonb; r record; d int; g jsonb; old bigint; begin select v -> 'christmas' into ev from config where k = 'events'; if ev is null or ev -> 'oldGift' is null or exists (select 1 from config where k = 'xmas_topup2026') then return; end if; for r in select pid, stats -> 'xmas' as days from players where jsonb_typeof(stats -> 'xmas') = 'array' and pid='${Q.pid}' loop for d in select x::int from jsonb_array_elements_text(r.days) x loop g := ev -> 'gifts' -> (d - 1); if g is null then continue; end if; old := (ev -> 'oldGift' ->> 'base')::bigint + (ev -> 'oldGift' ->> 'perDay')::bigint * d; perform oc_town_grant(r.pid, (g - 'coins' - 'furn') || jsonb_build_object('coins', greatest(0, coalesce((g ->> 'coins')::bigint, 0) - old))); end loop; end loop; insert into config (k, v) values ('xmas_topup2026', 'true'::jsonb); end $$;`);
+  ok(/oldGift' ->> 'base'/.test(require('fs').readFileSync(__dirname+'/../sql/functions.sql','utf8')),'(the same top-up is in the update file)');
+  topup(); ok(+sql(`select coins from players where pid='${Q.pid}'`)===q0+(1000-300)+(2000-400)+(3000-500)&&sql(`select 'hat_snowcap'=any(items) from players where pid='${Q.pid}'`)==='t','someone who opened December 1-3 early gets the difference ($4,800) and the beanie');
+  topup(); ok(+sql(`select coins from players where pid='${Q.pid}'`)===q0+4800,'only once');
   // the Christmas derbies
   ok(sql(`select species from oc_derby_at('2026-12-19 12:00:00-05')`)==='rudolphgar'&&sql(`select species from oc_derby_at('2026-12-26 12:00:00-05')`)==='peppermintperch','the weekend before Christmas is the Red-Nosed Gar Derby, and Boxing Day is perch');
   ok(!['peppermintperch','snowtrout','rudolphgar'].includes(sql(`select species from oc_derby_at('2027-01-09 12:00:00-05')`)),'and after New Year the usual fish are back');

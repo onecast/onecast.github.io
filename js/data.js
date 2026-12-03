@@ -346,8 +346,11 @@ D.SPECIES=S;
 D.EVENTS={halloween:{name:'Halloween',start:'2026-10-28T00:00:00-04:00',end:'2026-11-02T00:00:00-05:00'},
  /* Christmas: all of December, through New Year's Day (Eastern). gifts: a present to open every day from giftsFrom until Christmas Day;
     a day you missed can still be opened later. coins = money, item = something to wear or a boat paint, furn = something for your cabin in Harlow. */
- christmas:{name:'Christmas',start:'2026-12-01T00:00:00-05:00',end:'2027-01-02T00:00:00-05:00',giftsFrom:'2026-12-01',gifts:(function(){ var g=[], extra={6:{item:'hat_snowcap'},12:{furn:'tree'},18:{item:'paint_snow'},24:{coins:5000,furn:'lantern'},25:{coins:25000,item:'hat_santa_gold'}};
-   for(var d=1;d<=25;d++) g.push(Object.assign({coins:200+100*d},extra[d]||{})); return g; })()}};
+ christmas:{name:'Christmas',start:'2026-12-01T00:00:00-05:00',end:'2027-01-02T00:00:00-05:00',giftsFrom:'2026-12-01',gifts:(function(){ var g=[], extra={3:{item:'hat_snowcap'},5:{item:'coat_gingerbread'},7:{furn:'tree'},9:{item:'pants_candy'},11:{item:'hat_antlers_gold'},13:{item:'coat_snowcamo'},
+     15:{item:'paint_snow'},17:{item:'boots_elf'},19:{item:'coat_ugly'},20:{furn:'lantern'},21:{item:'hat_nutcracker'},23:{item:'paint_aurora'},24:{coins:100000,item:'paint_sleigh'},25:{coins:500000,items:['hat_santa_gold','coat_santa_gold']}};
+   for(var d=1;d<=25;d++) g.push(Object.assign({coins:1000*d},extra[d]||{})); return g; })(),
+   /* the presents as they were on December 1-2, before they were made bigger: players who opened one then get the difference */
+   oldGift:{base:200,perDay:100}}};
 D.eventOn=function(id,now){ var e=D.EVENTS[id]; if(!e) return false; now=now||(root.NET&&root.NET.now?root.NET.now():Date.now()); return now>=Date.parse(e.start)&&now<Date.parse(e.end); };
 /* Spooky fish: only bite while Halloween is on, all over Home waters. They are not part of the index (so nobody misses out). */
 var HOME_FRESH={basslake:2,farmpond:2,walden:2,harlemmeer:2,lakefork:2,guntersville:2,lanier:2,clearlake:2,basslakeca:2,bigbear:2,neuse:2,newriver:2,davidson:2};
@@ -589,6 +592,14 @@ D.ITEMS=[
  {id:'hat_antlers',slot:'hat',name:'Reindeer antlers',price:450,event:'christmas',hat:'antlers',c:{R:'#8A5A30',r:'#D8202A'}},
  {id:'hat_snowcap',slot:'hat',name:'Snowflake beanie',price:0,prize:true,hat:'beanie',c:{R:'#9CC8E4',W:'#FFFFFF',C:'#F4FBFF'}},
  {id:'hat_santa_gold',slot:'hat',name:'Santa\'s own hat',price:0,prize:true,hat:'santa',c:{R:'#B01820',W:'#FFE7A0',r:'#8A1018'}},
+ {id:'hat_antlers_gold',slot:'hat',name:'Golden antlers',price:0,prize:true,hat:'antlers',c:{R:'#FFC94A',r:'#E5484D'}},
+ {id:'hat_nutcracker',slot:'hat',name:'Nutcracker cap',price:0,prize:true,hat:'captain',c:{R:'#1B1B24',W:'#1B1B24',C:'#B8302A',r:'#14141C',Y:'#FFC94A'}},
+ {id:'coat_gingerbread',slot:'coat',name:'Gingerbread jacket',price:0,prize:true,c:{O:'#A8642A',o:'#F4F4F4',G:'#E5484D'}},
+ {id:'coat_snowcamo',slot:'coat',name:'Snow camo jacket',price:0,prize:true,c:{O:{cam:['#F4FBFF','#C8DCEC','#9CB4C8','#E2ECF4']},o:'#8A9AAA',G:'#5A6A7A'}},
+ {id:'coat_ugly',slot:'coat',name:'Ugly Christmas sweater',price:0,prize:true,c:{O:{cam:['#E5484D','#2E9A46','#F4F4F4','#FFC94A']},o:'#2E7D3A',G:'#E5484D'}},
+ {id:'coat_santa_gold',slot:'coat',name:'Santa\'s own suit',price:0,prize:true,c:{O:'#B01820',o:'#FFE7A0',G:'#FFC94A'}},
+ {id:'pants_candy',slot:'pants',name:'Candy cane pants',price:0,prize:true,c:{P:{chk:['#E5484D','#F4F4F4']},p:'#B8302A'}},
+ {id:'boots_elf',slot:'boots',name:'Elf boots',price:0,prize:true,c:{K:'#2E9A46',k:'#1E6A30'}},
  {id:'hat_pumpkin',slot:'hat',name:'Pumpkin head',price:650,event:'halloween',hat:'pumpkin',c:{R:'#F07A1A',k:'#2A1206',g:'#3A7A2A'}},
  {id:'hat_derby',slot:'hat',name:'Derby Champion cap',price:0,prize:true,hat:'champ',c:{B:'#C8302A',Y:'#FFC94A',b:'#7A1A16'}},
  {id:'hat_founder',slot:'hat',name:'Founder cap',price:0,prize:true,hat:'champ',c:{B:'#0A1530',Y:'#9FD3F2',b:'#14294C'}},
@@ -650,7 +661,9 @@ D.ITEMS=[
  {id:'paint_haunted',slot:'paint',name:'Haunted purple',price:650,event:'halloween',paint:{H:'#3A1A5A',h:'#5A2A8A',S:'#5CF08A'}},
  {id:'paint_candy',slot:'paint',name:'Candy cane',price:600,event:'christmas',paint:{H:'#D8202A',h:'#F4F4F4',S:'#2E7D3A'}},
  {id:'paint_evergreen',slot:'paint',name:'Evergreen and gold',price:600,event:'christmas',paint:{H:'#1F5E34',h:'#2E7D46',S:'#FFC94A'}},
- {id:'paint_snow',slot:'paint',name:'Snowdrift white',price:0,prize:true,paint:{H:'#F4FBFF',h:'#C8DCEC',S:'#3FA7F0'}}
+ {id:'paint_snow',slot:'paint',name:'Snowdrift white',price:0,prize:true,paint:{H:'#F4FBFF',h:'#C8DCEC',S:'#3FA7F0'}},
+ {id:'paint_aurora',slot:'paint',name:'Northern lights',price:0,prize:true,paint:{H:'#14243E',h:'#2FD69A',S:'#B070F0'}},
+ {id:'paint_sleigh',slot:'paint',name:'Santa\'s sleigh',price:0,prize:true,paint:{H:'#B01820',h:'#D8202A',S:'#FFC94A'}}
 ];
 D.SLOTS=[{id:'hat',name:'HATS'},{id:'coat',name:'COATS'},{id:'pants',name:'PANTS'},{id:'boots',name:'BOOTS'},{id:'skin',name:'SKIN'}];
 D.DEFAULT_OUTFIT={hat:'hat_red',coat:'coat_orange',pants:'pants_navy',boots:'boots_black',skin:'skin_1'};
@@ -728,7 +741,7 @@ D.REPORT_REASONS=[{id:'name',text:'Bad username'},{id:'realname',text:'Uses a re
    copy an older fish in place of a new one (species: new fish -> the fish it is shown as) and leaves the new clothes and paints out
    of what it is told, so it cannot crash. A copy of the game says which version it is in the x-client-info header (js/net.js). */
 D.APP13={species:{peppermintperch:'perch',snowtrout:'rainbow',rudolphgar:'longnosegar'},
-  items:['hat_santa','hat_elf','hat_antlers','hat_snowcap','hat_santa_gold','hat_gus','hat_chef','hat_rex','hat_juno','coat_harlow','coat_lab','coat_pea','pants_work','hat_keeper','hat_curator','coat_fest','hat_earmuffs','coat_winter','hat_blossom','coat_slicker','hat_harlow','coat_parade','hat_bee','coat_hivis','hat_walt','hat_harvest','coat_flannel','coat_santa','coat_sweater','coat_elf','paint_candy','paint_evergreen','paint_snow']};
+  items:['hat_santa','hat_elf','hat_antlers','hat_snowcap','hat_santa_gold','hat_antlers_gold','hat_nutcracker','coat_gingerbread','coat_snowcamo','coat_ugly','coat_santa_gold','pants_candy','boots_elf','paint_aurora','paint_sleigh','hat_gus','hat_chef','hat_rex','hat_juno','coat_harlow','coat_lab','coat_pea','pants_work','hat_keeper','hat_curator','coat_fest','hat_earmuffs','coat_winter','hat_blossom','coat_slicker','hat_harlow','coat_parade','hat_bee','coat_hivis','hat_walt','hat_harvest','coat_flannel','coat_santa','coat_sweater','coat_elf','paint_candy','paint_evergreen','paint_snow']};
 D.APP12={spots:['santeecooper','toledobend','champlain','erie','salmonriver','thousandislands','kentuckylake','atchafalaya','islamorada','bocagrande','homer','fraser','cabo','tay','kariba','maryriver'],
   baits:['popper','walker','frog','buzz','spinnerbait','spinner','plastic','swimbait','spoon','bucktail','saltpopper','paddletail'],gear:['superyacht']};
 D.SP_BY_ID={}; D.ALL_SPECIES.forEach(function(s){ D.SP_BY_ID[s.id]=s; });

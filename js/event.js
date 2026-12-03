@@ -23,13 +23,14 @@ UI.eventOn=on;
 function giftDay(){ var e=D.EVENTS.christmas; if(!e||!e.gifts) return 0; var d0=Date.parse(e.giftsFrom+'T00:00:00-05:00'); return Math.max(0,Math.min(e.gifts.length,Math.floor((N.now()-d0)/86400000)+1)); }
 function opened(){ var G=root.G; return (G&&G.s&&G.s.stats&&G.s.stats.xmas)||[]; }
 UI.giftsWaiting=function(){ if(!D.eventOn('christmas')) return 0; var o=opened(), n=0; for(var d=1;d<=giftDay();d++) if(o.indexOf(d)<0) n++; return n; };
-function giftText(g){ var out=[]; if(g.item&&D.ITEM_BY_ID[g.item]) out.push(D.ITEM_BY_ID[g.item].name); if(g.furn&&D.TOWN.cabin.furni[g.furn]) out.push(D.TOWN.cabin.furni[g.furn].name+' (for your cabin in Harlow)'); if(g.coins) out.push(D.money(g.coins)); return out.join(' and '); }
+function things(g){ return (g.items||[]).concat(g.item?[g.item]:[]).filter(function(i){ return D.ITEM_BY_ID[i]; }); }
+function giftText(g){ var out=[]; things(g).forEach(function(i){ out.push(D.ITEM_BY_ID[i].name); }); if(g.furn&&D.TOWN.cabin.furni[g.furn]) out.push(D.TOWN.cabin.furni[g.furn].name+' (for your cabin in Harlow)'); if(g.coins) out.push(D.money(g.coins)); return out.join(' and '); }
 function presents(body){ var G=root.G, e=D.EVENTS.christmas, today=giftDay(), o=opened(), wait=UI.giftsWaiting();
   body.appendChild(el('div','gear-group','PRESENTS UNDER THE TREE'));
-  body.appendChild(el('p','ev-intro',wait?'You have <b>'+wait+'</b> present'+(wait>1?'s':'')+' to open! There is a new one every day until Christmas Day, and the best one is saved for last.':today>=e.gifts.length?'You have opened every present. Merry Christmas!':'You have opened today\'s present. Come back tomorrow for the next one.'));
+  body.appendChild(el('p','ev-intro',wait?'You have <b>'+wait+'</b> present'+(wait>1?'s':'')+' to open! There is a new one every day until Christmas Day: more money every day, clothes and boat paints you cannot buy anywhere else, and <b>'+D.money(e.gifts[e.gifts.length-1].coins)+'</b> on Christmas Day.':today>=e.gifts.length?'You have opened every present. Merry Christmas!':'You have opened today\'s present. Come back tomorrow for the next one.'));
   var grid=el('div','gift-grid');
-  e.gifts.forEach(function(g,i){ var d=i+1, got=o.indexOf(d)>=0, can=!got&&d<=today, b=el('button','gift'+(got?' got':can?' can':' later')+((g.item||g.furn)?' big':'')); b.type='button'; b.disabled=!can;
-    b.innerHTML='<span class="gd">'+d+'</span><span class="gt">'+(got?esc(g.item&&D.ITEM_BY_ID[g.item]?D.ITEM_BY_ID[g.item].name:g.furn?D.TOWN.cabin.furni[g.furn].name:D.money(g.coins)):can?'OPEN':'DEC '+d)+'</span>';
+  e.gifts.forEach(function(g,i){ var d=i+1, got=o.indexOf(d)>=0, can=!got&&d<=today, th=things(g), b=el('button','gift'+(got?' got':can?' can':' later')+((th.length||g.furn)?' big':'')); b.type='button'; b.disabled=!can;
+    b.innerHTML='<span class="gd">'+d+'</span><span class="gt">'+(got?esc(th.length?D.ITEM_BY_ID[th[0]].name:g.furn?D.TOWN.cabin.furni[g.furn].name:D.money(g.coins)):can?'OPEN':'DEC '+d)+'</span>';
     b.onclick=function(){ b.disabled=true; N.me('xmas_open',{p_day:d}).then(function(r){ G.s.coins=r.coins; G.s.items=r.items; G.s.stats=r.stats; if(r.town) G.s.town=r.town; G.bump(); G.toast('December '+d+': '+giftText(r.gift)+'!',4200,'good'); if(root.NATIVE) root.NATIVE.buzz('big'); G.renderAll(); render(); }).catch(function(x){ b.disabled=false; G.fail(x); }); };
     grid.appendChild(b); });
   body.appendChild(grid); }
