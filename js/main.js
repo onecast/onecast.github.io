@@ -50,7 +50,7 @@ G.apply=function(s){
   if(G.sel>=G.lineCount()) G.sel=0;
   if(!first) SC.measure();
   G.renderAll();
-  if(UI.eventIntro) UI.eventIntro();
+  if(!(UI.whatsNewIntro&&UI.whatsNewIntro())&&UI.eventIntro) UI.eventIntro();
 };
 /* hard lures: how many are in the tackle box (the one tied on counts if it has casts left) */
 G.lureCount=function(id){ var l=((G.s.gear||{}).lures||{})[id]; if(!l) return 0; return (l.n||0)+((l.left||0)>0?1:0); };

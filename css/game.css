@@ -851,3 +851,12 @@ body.christmas .item .ev-tag{background:#E5484D;color:#FFFFFF}
 @keyframes giftPulse{50%{filter:brightness(1.25)}}
 @media (prefers-reduced-motion:reduce){ .gift.can{animation:none} }
 .derby-prizes div:last-child:nth-child(odd){grid-column:1/-1}
+/* What's new */
+.wn-lead{margin:0 0 10px;font:21px/1.25 var(--term)}
+.wn-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:10px;margin-bottom:8px;background:#0E1E3C;border:2px solid var(--edge)}
+.wn-pic{width:68px;min-height:52px;display:grid;place-items:center}
+canvas.wn-pic{height:auto;image-rendering:pixelated}
+.wn-h{font:10px/1.4 var(--pixel);color:var(--gold);margin-bottom:4px}
+.wn-t{font:19px/1.25 var(--term);margin-bottom:8px}
+.wn-t b{color:var(--gold)}
+@media (max-width:420px){ .wn-pic{width:48px} .wn-t{font-size:17px} }
