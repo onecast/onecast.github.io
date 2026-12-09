@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <title>One Cast Admin</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
-<link rel="stylesheet" href="css/game.css?v=ec08a056">
+<link rel="stylesheet" href="css/game.css?v=b142fe2b">
 <style>
 .cheat-row{padding:8px;margin:6px 0;background:#14284A;border:2px solid #4A2A3A;font:16px/1.3 monospace;color:#EAF5FF}
 .cheat-row .pbtn{margin:6px 6px 0 0}
@@ -136,7 +136,7 @@ function loadClubs(){
 /* Cheat Watch: things the server noticed. Nothing is automatic: look, then decide. */
 var CHEAT_WHY={bot_reactions:'Strikes answered faster than a person can see them (a script)',skipped_fight:'Won a lure fight faster than the meter can fill (skipped the fight)',
   too_many_catches:'200+ catches in one hour (faster than a person can fish)',alt_feeding:'A brand-new account gave away a lot of value in a trade (alt account feeding a main)',
-  legend_check_failed:'Missed the "tap the legend" check twice in one day (very likely an auto-clicker)'};
+  check_misses:'Missed the "Still fishing?" check 3 or more times in a row (very likely an auto-clicker). Cannot land legends for a day.'};
 function loadCheats(){
   var box=$('cheats'); box.innerHTML='<p class="note">Loading...</p>';
   rpc('admin_cheats',{}).then(function(list){

@@ -152,12 +152,6 @@ G.reel=function(){
   var idx=G.sel;
   N.me('reel_line',{p_idx:idx}).then(function(r){
     G.s.lines=G.s.lines.filter(function(x){ return x.idx!==idx; });
-    // a legend: prove you are there first (UI.legendCheck), then land it
-    if(r.result==='legendcheck'){ G.renderAll(); return UI.legendCheck(r).then(landed); }
-    return landed(r);
-  function landed(r){
-    if(r.result==='escaped'||r.result==='taken'){ G.last=null; if(r.legend) SC.startCatch({sp:r.legend.sp,lb:r.legend.lb,snap:true,colors:r.legend.colors,idx:idx,bait:l.bait,max:1}); G.renderAll();
-      setTimeout(function(){ G.toast(r.result==='taken'?'Someone else landed that legend a moment before you!':r.slow?'Too slow! The legend threw the hook. It is still out there.':'Wrong one! The legend threw the hook. It is still out there.',5200); },r.legend?1200:0); return; }
     if(r.result==='snagged'){ G.refresh(true); G.toast('Your '+D.BAIT_BY_ID[l.bait].name.toLowerCase().replace(/s$/,'')+' was snagged on the bottom and broke off.',3200,'info'); G.renderAll(); return; }
     if(r.result==='early'||r.result==='nothing'||r.result==='missed'){ G.toast(r.result==='missed'?'Too slow on the hook-set. It got away!':r.result==='early'?(D.isLure(l.bait)?'Your lure is back. Cast again!':'Nothing yet. Your bait is back in the box.'):'Whatever it was, it got off the hook.',2600,'info'); G.renderAll(); return; }
     if(r.result==='snap'){ G.last={snap:true,sp:r.sp,lb:r.lb}; SC.startCatch({sp:r.sp,lb:r.lb,snap:true,idx:idx,bait:l.bait,max:D.SP_BY_ID[r.sp].max}); G.renderAll();
@@ -173,7 +167,6 @@ G.reel=function(){
     if(r.derby&&UI.derbyCatch) setTimeout(function(){ UI.derbyCatch(r.derby); },wait+900);
     if(r.soakBonus) setTimeout(function(){ G.toast('12-HOUR SOAK BONUS! Your bait was out over 12 hours, so you got a fish of 20 lb or more.',4200,'good'); },wait+400);
     if(r.daily) G.s.daily=r.daily;
-  }
   }).catch(function(e){ G.fail(e); if(!e.offline) G.refresh(true); }).then(function(){ G.busy=false; G.renderPanel(); });
 };
 SC.hooks={state:function(){ return G.s; },sel:function(){ return G.sel; },selLine:function(){ return G.line(); },lines:G.lines,lineCount:G.lineCount,method:G.method,spot:G.spot,hourAt:G.hourAt,outfit:function(){ return G.s.outfit; },boat:function(){ return G.boatId(); },paint:function(){ return G.s.crew&&G.s.crew.guest?null:(G.s.outfit||{}).paint; },crew:function(){ var c=G.s.crew; if(!c||!c.members) return []; return c.members.filter(function(x){ return x.pid!==G.s.pid&&c.spot===G.s.spot; }); },bait:function(){ return G.bait; },afterCatch:function(){ G.renderPanel(); G.refresh(true); }};

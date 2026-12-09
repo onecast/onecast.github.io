@@ -105,25 +105,7 @@ rpc('buy',[A.pid,A.secret,'gear','line3']);
 c=rpc('cast_line',[A.pid,A.secret,0,'mullet']);
 sql(`update lines set wait_mins = null, cast_at = '${duskUtc}'::timestamptz - interval '400 minutes', bite_at = '${duskUtc}'::timestamptz, legend_roll = 0 where pid='${A.pid}'`);
 r=rpc('reel_line',[A.pid,A.secret,0]);
-ok(r.result==='legendcheck'&&r.cell>=0&&r.cell<16&&r.legend.name==='The Swamp King'&&r.secs===45,'a legend on the line: first, tap it (a check an auto-clicker cannot pass)');
-sql(`update players set lcheck=jsonb_set(lcheck,'{issued}',to_jsonb(now()-interval '2 seconds')) where pid='${A.pid}'`);
-let lr=rpc('legend_answer',[A.pid,A.secret,(r.cell+1)%16]); ok(lr.result==='escaped'&&!lr.slow&&sql(`select owner_pid is null from legends where name='The Swamp King'`)==='t','a wrong tap: it throws the hook and stays in the water');
-ok(rpc('legend_answer',[A.pid,A.secret,0]).error==='there is no legend on your line','and there is nothing left to answer');
-c=rpc('cast_line',[A.pid,A.secret,0,'mullet']);
-sql(`update lines set wait_mins = null, cast_at = '${duskUtc}'::timestamptz - interval '400 minutes', bite_at = '${duskUtc}'::timestamptz, legend_roll = 0 where pid='${A.pid}'`);
-r=rpc('reel_line',[A.pid,A.secret,0]); sql(`update players set lcheck=jsonb_set(lcheck,'{issued}',to_jsonb(now()-interval '50 seconds')) where pid='${A.pid}'`);
-lr=rpc('legend_answer',[A.pid,A.secret,r.cell]); ok(lr.result==='escaped'&&lr.slow,'too slow (45 seconds): it gets away too');
-ok(+sql(`select count(*) from cheat_flags where pid='${A.pid}' and kind='legend_check_failed'`)===1,'two misses in a day: flagged for the admin page');
-sql(`delete from cheat_flags where pid='${A.pid}'; update players set stats=stats-'lcMiss' where pid='${A.pid}'`);
-c=rpc('cast_line',[A.pid,A.secret,0,'mullet']);
-sql(`update lines set wait_mins = null, cast_at = '${duskUtc}'::timestamptz - interval '400 minutes', bite_at = '${duskUtc}'::timestamptz, legend_roll = 0 where pid='${A.pid}'`);
-r=rpc('reel_line',[A.pid,A.secret,0]);
-ok(rpc('legend_answer',[A.pid,A.secret,r.cell]).result==='escaped','a tap faster than a person can see it does not count');
-c=rpc('cast_line',[A.pid,A.secret,0,'mullet']);
-sql(`update lines set wait_mins = null, cast_at = '${duskUtc}'::timestamptz - interval '400 minutes', bite_at = '${duskUtc}'::timestamptz, legend_roll = 0 where pid='${A.pid}'`);
-r=rpc('reel_line',[A.pid,A.secret,0]); sql(`update players set lcheck=jsonb_set(lcheck,'{issued}',to_jsonb(now()-interval '2 seconds')) where pid='${A.pid}'; delete from cheat_flags where pid='${A.pid}'`);
-r=rpc('legend_answer',[A.pid,A.secret,r.cell]);
-ok(r.result==='legend'&&r.fish.legend&&r.legend.ownerName===sA.name+'#'+sA.tag,'tapped it: caught THE SWAMP KING');
+ok(r.result==='legend'&&r.fish.legend&&r.legend.ownerName===sA.name+'#'+sA.tag,'caught THE SWAMP KING');
 const kingFish=r.fish.id;
 // B tries the same: it is owned, so a normal fish (or nothing) comes up
 rpc('admin_player',['oc-admin-testkey',B.pid,'coins','900000']);
@@ -625,17 +607,46 @@ console.log('still fishing? (autoclicker check)');
   let q=rpc('presence_get',[P.pid,P.secret]); ok(q.needed&&q.cell>=0&&q.cell<16,'the fish is hidden in one of 16 squares');
   ok(rpc('presence_get',[P.pid,P.secret]).cell===q.cell,'asking again shows the same square (no rerolling)');
   sql(`update players set presence = jsonb_set(presence,'{issued}', to_jsonb(now()-interval '2 seconds')) where pid='${P.pid}'`);
-  let w=rpc('presence_answer',[P.pid,P.secret,(q.cell+1)%16]); ok(w.result==='wrong'&&w.lockedUntil,'a wrong tap rests the lures');
-  q=rpc('presence_get',[P.pid,P.secret]); ok(rpc('presence_answer',[P.pid,P.secret,q.cell]).result==='locked','even the right square waits out the rest');
-  ok(rpc('cast_line',[P.pid,P.secret,0,'jig']).error==='still_fishing','no lure casts while resting');
-  sql(`update players set presence = presence || jsonb_build_object('lockUntil', now()-interval '1 second','issued', now()-interval '2 seconds') where pid='${P.pid}'`);
-  q=rpc('presence_get',[P.pid,P.secret]); ok(rpc('presence_answer',[P.pid,P.secret,q.cell]).result==='ok','tapping the fish passes the check');
+  let w=rpc('presence_answer',[P.pid,P.secret,(q.cell+1)%16]); ok(w.result==='wrong'&&!w.lockedUntil&&w.wrong===1&&w.cell>=0,'a slip: no wait, the fish just moves');
+  q=rpc('presence_get',[P.pid,P.secret]); sql(`update players set presence = jsonb_set(presence,'{issued}', to_jsonb(now()-interval '2 seconds')) where pid='${P.pid}'`);
+  w=rpc('presence_answer',[P.pid,P.secret,(q.cell+1)%16]); ok(w.result==='wrong'&&!w.lockedUntil,'two slips: still no wait');
+  ok(+sql(`select count(*) from cheat_flags where pid='${P.pid}'`)===0,'and nobody is flagged for a slip or two');
+  q=rpc('presence_get',[P.pid,P.secret]); sql(`update players set presence = jsonb_set(presence,'{issued}', to_jsonb(now()-interval '2 seconds')) where pid='${P.pid}'`);
+  ok(rpc('presence_answer',[P.pid,P.secret,q.cell]).result==='ok','tapping the fish passes the check');
   ok(rpc('cast_line',[P.pid,P.secret,0,'jig']).line,'and lures work again'); sql(`delete from lines where pid='${P.pid}'`);
   const th=+sql(`select lure_check_at from players where pid='${P.pid}'`); ok(th>=40&&th<=70,'the next check comes after 40-70 more lure casts ('+th+')');
-  // three misses in a row: 30 minutes
+  // three misses in a row: a short wait between tries, and a flag
   sql(`update players set lure_casts=999, presence='{}' where pid='${P.pid}'`);
   for(let i=0;i<3;i++){ q=rpc('presence_get',[P.pid,P.secret]); sql(`update players set presence = presence || jsonb_build_object('lockUntil', null,'issued', now()-interval '2 seconds') where pid='${P.pid}'`); w=rpc('presence_answer',[P.pid,P.secret,(q.cell+5)%16]); }
-  ok(w.result==='wrong'&&(Date.parse(w.lockedUntil)-Date.now())>25*60e3,'three misses in a row: lures rest for 30 minutes');
+  ok(w.result==='wrong'&&(Date.parse(w.lockedUntil)-Date.now())>50e3&&(Date.parse(w.lockedUntil)-Date.now())<70e3,'three misses in a row: a 1-minute wait');
+  ok(+sql(`select count(*) from cheat_flags where pid='${P.pid}' and kind='check_misses'`)===1,'and the player is flagged');
+  q=rpc('presence_get',[P.pid,P.secret]); ok(rpc('presence_answer',[P.pid,P.secret,q.cell]).result==='locked','even the right square waits out the minute');
+  for(let i=0;i<2;i++){ q=rpc('presence_get',[P.pid,P.secret]); sql(`update players set presence = presence || jsonb_build_object('lockUntil', null,'issued', now()-interval '2 seconds') where pid='${P.pid}'`); w=rpc('presence_answer',[P.pid,P.secret,(q.cell+5)%16]); }
+  ok((Date.parse(w.lockedUntil)-Date.now())>4*60e3,'five in a row: 5 minutes');
+  sql(`delete from cheat_flags where pid='${P.pid}'`);
+  // every 30 minutes of nonstop fishing, with any bait
+  sql(`update players set lure_casts=0, lure_check_at=60, presence='{}', play_since=now()-interval '29 minutes', play_last=now()-interval '1 minute' where pid='${P.pid}'`);
+  ok(rpc('cast_line',[P.pid,P.secret,0,'minnow']).line,'29 minutes of fishing: no check'); sql(`delete from lines where pid='${P.pid}'`);
+  sql(`update players set play_since=now()-interval '31 minutes', play_last=now()-interval '1 minute' where pid='${P.pid}'`);
+  ok(rpc('cast_line',[P.pid,P.secret,0,'minnow']).error==='still_fishing','30 minutes of nonstop fishing, even with soak bait: STILL FISHING?');
+  q=rpc('presence_get',[P.pid,P.secret]); ok(q.needed&&q.all===true,'(and the box knows every bait is waiting, so it hides FISH WITH BAIT INSTEAD)');
+  sql(`update players set presence = jsonb_set(presence,'{issued}', to_jsonb(now()-interval '2 seconds')) where pid='${P.pid}'`);
+  ok(rpc('presence_answer',[P.pid,P.secret,q.cell]).result==='ok'&&rpc('cast_line',[P.pid,P.secret,0,'minnow']).line,'tap the fish and keep going'); sql(`delete from lines where pid='${P.pid}'`);
+  ok(sql(`select play_since > now()-interval '5 seconds' from players where pid='${P.pid}'`)==='t','the next one is 30 minutes away');
+  sql(`update players set play_since=now()-interval '3 hours', play_last=now()-interval '25 minutes' where pid='${P.pid}'`);
+  ok(rpc('cast_line',[P.pid,P.secret,0,'minnow']).line&&sql(`select play_since > now()-interval '5 seconds' from players where pid='${P.pid}'`)==='t','after a break of 20 minutes or more, coming back starts the clock again (no check)'); sql(`delete from lines where pid='${P.pid}'`);
+  // auto-clickers cannot land legends
+  sql(`insert into cheat_flags (pid,kind,detail) values ('${P.pid}','check_misses','{}')`);
+  const lid=+(sql(`insert into legends (season,name,species,lb,spot,bait,period,min_wait,min_line,tier,colors,clue,active) values ('s1','Test Clicker Pike','pike',60,'basslake','worm','day',0,0,'findable','{}'::jsonb,'x',true) returning id`).split('\n')[0]);
+  const per=sql(`select oc_period(now() - interval '1 minute', 'America/New_York')`).split('\n')[0]; sql(`update legends set period='${per}' where id=${lid}; update legends set active=(id=${lid}) where spot='basslake' and owner_pid is null`);
+  const hook=()=>sql(`delete from lines where pid='${P.pid}'; insert into lines (pid,idx,spot,bait,cast_at,bite_at,species,lb,inches,variant,snap,legend_roll,wait_mins) values ('${P.pid}',0,'basslake','worm',now()-interval '10 minutes',now()-interval '1 minute','bluegill',1,8,null,false,0,9)`);
+  try{
+    hook(); let r=rpc('reel_line',[P.pid,P.secret,0]); ok(r.result==='legendsnap'&&sql(`select owner_pid is null from legends where id=${lid}`)==='t','flagged for missing the check today: a legend gets away and stays in the water');
+    sql(`update cheat_flags set at=now()-interval '25 hours' where pid='${P.pid}'`);
+    hook(); r=rpc('reel_line',[P.pid,P.secret,0]); ok(r.result==='legend'&&r.fish.legend,'a day later they can land one again');
+    ok(rpc('admin_player',['oc-admin-testkey',P.pid,'takelegends','']).ok&&sql(`select owner_pid is null from legends where id=${lid}`)==='t'&&+sql(`select count(*) from fish where pid='${P.pid}' and legend_id is not null`)===0,'the admin can put a cheater\'s legends back in the water');
+    ok(sql(`select history::text from legends where id=${lid}`).indexOf(P.pid)<0&&!rpc('get_state',[P.pid,P.secret]).journal['legend:'+lid],'and their name comes off it');
+  } finally { sql(`update legends set active=true where spot='basslake' and id<>${lid}; delete from fish where legend_id=${lid}; delete from legends where id=${lid}`); }
   // an autoclicker always tapping the same square
   sql(`update players set lure_casts=999, presence='{}' where pid='${P.pid}'`); let passes=0;
   for(let i=0;i<64;i++){ q=rpc('presence_get',[P.pid,P.secret]); sql(`update players set presence = presence || jsonb_build_object('lockUntil', null,'issued', now()-interval '2 seconds', 'wrong', 0) where pid='${P.pid}'`); if(rpc('presence_answer',[P.pid,P.secret,7]).result==='ok'){ passes++; sql(`update players set lure_casts=999, presence='{}' where pid='${P.pid}'`); } }
@@ -1181,36 +1192,6 @@ console.log('older copies of the game (iPhone app 1.1 and 1.2) and the December 
     sql(`delete from lines where pid='${P.pid}'; insert into lines (pid,idx,spot,bait,cast_at,bite_at,species,lb,inches,variant,snap,legend_roll,wait_mins) values ('${P.pid}',0,'basslake','worm',now()-interval '10 minutes',now()-interval '1 minute','peppermintperch',2,12,null,false,1,9)`);
     const r=as(v12,'reel_line',[P.pid,P.secret,0]); ok(r.result==='catch'&&r.fish.sp==='perch'&&+sql(`select count(*) from fish where pid='${P.pid}' and species='peppermintperch'`)===2,'an old copy can still catch a Christmas fish; it just sees a perch');
   } finally { sql(`update config set v = jsonb_set(v,'{christmas}', '${JSON.stringify(D.EVENTS.christmas)}'::jsonb) where k='events'`); }
-}
-
-console.log('legends and auto-clickers');
-{
-  const mk=n=>{ const P={pid:uuid(),secret:'l'.repeat(10)+uuid().replace(/-/g,'').slice(0,20)}; rpc('login',[P.pid,P.secret,n]); return P; };
-  const as=(hdr,fn,args)=>{ try{ const out=sql(`select set_config('request.headers','${JSON.stringify(hdr)}',false); select ${fn}(${args.map(lit).join(',')});`,'anon').split('\n').pop(); return JSON.parse(out); }catch(e){ const m=/ERROR:\s+([^\n]+)/.exec(e.stderr||e.message); return {error:(m?m[1]:String(e.message)).trim()}; } };
-  const v12={origin:'capacitor://localhost','x-client-info':'onecast/1.2'};
-  const lid=+(sql(`insert into legends (season,name,species,lb,spot,bait,period,min_wait,min_line,tier,colors,clue,active) values ('s1','Test Clicker Pike','pike',60,'basslake','worm','day',0,0,'findable','{}'::jsonb,'x',true) returning id`).split('\n')[0]);
-  const hook=P=>{ sql(`delete from lines where pid='${P.pid}'; insert into lines (pid,idx,spot,bait,cast_at,bite_at,species,lb,inches,variant,snap,legend_roll,wait_mins) values ('${P.pid}',0,'basslake','worm',now()-interval '10 minutes',now()-interval '1 minute','bluegill',1,8,null,false,0,9)`);
-    sql(`update legends set active = (id=${lid}) where spot='basslake' and owner_pid is null`); };
-  const restore=()=>sql(`update legends set active=true where spot='basslake' and id<>${lid}; delete from legends where id=${lid}`);
-  try{
-    const H=mk('Honest'), B=mk('Clicker'), C=mk('Taker');
-    // two people hook it: the first to tap it gets it
-    hook(H); const per=sql(`select oc_period(now() - interval '1 minute', 'America/New_York')`); sql(`update legends set period='${per}' where id=${lid}`);
-    let r=rpc('reel_line',[H.pid,H.secret,0]); ok(r.result==='legendcheck','hooked');
-    hook(C); const rc=rpc('reel_line',[C.pid,C.secret,0]); sql(`update players set lcheck=jsonb_set(lcheck,'{issued}',to_jsonb(now()-interval '2 seconds')) where pid in ('${H.pid}','${C.pid}')`);
-    ok(rpc('legend_answer',[C.pid,C.secret,rc.cell]).result==='legend','the first to tap it lands it');
-    ok(rpc('legend_answer',[H.pid,H.secret,r.cell]).result==='taken','the other is told someone else got it first');
-    // the admin takes a cheater's legends back
-    ok(rpc('admin_player',['oc-admin-testkey',C.pid,'takelegends','']).ok&&sql(`select owner_pid is null from legends where id=${lid}`)==='t'&&+sql(`select count(*) from fish where pid='${C.pid}' and legend_id is not null`)===0,'the admin can put a cheater\'s legends back in the water');
-    ok(sql(`select history::text from legends where id=${lid}`).indexOf(C.pid)<0&&!rpc('get_state',[C.pid,C.secret]).journal['legend:'+lid],'and their name comes off it');
-    // older iPhone apps cannot show the check: a clean player still lands it, a player flagged as a bot this week does not
-    hook(B); sql(`insert into cheat_flags (pid,kind,detail) values ('${B.pid}','bot_reactions','{}')`);
-    r=as(v12,'reel_line',[B.pid,B.secret,0]); ok(r.result==='legendsnap'&&sql(`select owner_pid is null from legends where id=${lid}`)==='t','old app + flagged as a bot: the legend gets away');
-    hook(H); r=as(v12,'reel_line',[H.pid,H.secret,0]); ok(r.result==='legend'&&r.fish.legend,'old app + never flagged: lands it as before');
-    sql(`update legends set owner_pid=null, fish_id=null where id=${lid}; delete from fish where legend_id=${lid}`);
-    hook(H); r=as({origin:'https://onecast.github.io','x-client-info':'onecast/1.3'},'reel_line',[H.pid,H.secret,0]); ok(r.result==='legendsnap'&&sql(`select owner_pid is null from legends where id=${lid}`)==='t','a web page left open since before the update cannot skip the check: it gets away (a reload fixes it)');
-    hook(H); r=as({origin:'https://onecast.github.io','x-client-info':'onecast/1.4'},'reel_line',[H.pid,H.secret,0]); ok(r.result==='legendcheck','the up-to-date website shows the check');
-  } finally { restore(); }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

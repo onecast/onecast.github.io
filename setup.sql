@@ -329,8 +329,9 @@ update public.players set no_board = true where gear -> 'boats' ? 'devboat' and 
 alter table public.players add column if not exists lure_casts int not null default 0;     -- lure casts since the last check
 alter table public.players add column if not exists lure_check_at int not null default 50; -- ask again after this many
 alter table public.players add column if not exists presence jsonb not null default '{}';  -- {cell, issued, lockUntil, wrong}
--- a legend on the line, waiting for the player to prove they are there: {legend, cell, issued, bait, spot, per}
-alter table public.players add column if not exists lcheck jsonb not null default '{}';
+-- "Still fishing?" every 30 minutes of nonstop play: play_since = when this stretch of play began, play_last = the last cast
+alter table public.players add column if not exists play_since timestamptz;
+alter table public.players add column if not exists play_last timestamptz;
 
 -- How long the fish 'waited' for the bait when it was rolled (fish finders make the real wait shorter).
 alter table public.lines add column if not exists wait_mins numeric;
@@ -942,18 +943,25 @@ begin
     stats = jsonb_set(stats, '{snagged}', to_jsonb(coalesce((stats ->> 'snagged')::int, 0) + 1)) where pid = p_pid;
 end $$;
 
--- "Still fishing?": the server hides a fish in one of 16 squares; the player taps it. Wrong taps lock lures for a while.
+-- "Still fishing?" is needed when: 30 minutes of nonstop fishing (any bait) have gone by since the last check, or 40-70 lure casts.
+-- A break of 20 minutes or more starts the clock again, so coming back to the game never opens with a check.
+create or replace function public.oc_check_due(p public.players, p_lure boolean) returns boolean language sql stable as $$
+  select (p_lure and p.lure_casts >= p.lure_check_at)
+      or (p.play_last is not null and p.play_last > now() - interval '20 minutes' and p.play_since <= now() - interval '30 minutes') $$;
+
+-- "Still fishing?": the server hides a fish in one of 16 squares; the player taps it.
 create or replace function public.presence_get(p_pid uuid, p_secret text) returns jsonb language plpgsql security definer set search_path = public as $$
 declare p public.players; pr jsonb;
 begin
   p := oc_auth(p_pid, p_secret);
   pr := p.presence;
-  if p.lure_casts < p.lure_check_at then return jsonb_build_object('needed', false, 'now', now()); end if;
+  if not oc_check_due(p, true) then return jsonb_build_object('needed', false, 'now', now()); end if;
   if pr ->> 'cell' is null then
     pr := pr || jsonb_build_object('cell', floor(random() * 16)::int, 'issued', now());
     update players set presence = pr where pid = p_pid;
   end if;
-  return jsonb_build_object('needed', true, 'cell', (pr ->> 'cell')::int, 'lockedUntil', pr -> 'lockUntil', 'now', now());
+  return jsonb_build_object('needed', true, 'cell', (pr ->> 'cell')::int, 'lockedUntil', pr -> 'lockUntil', 'wrong', coalesce((pr ->> 'wrong')::int, 0),
+    'all', oc_check_due(p, false), 'now', now());
 end $$;
 
 create or replace function public.presence_answer(p_pid uuid, p_secret text, p_cell int) returns jsonb language plpgsql security definer set search_path = public as $$
@@ -961,21 +969,25 @@ declare p public.players; pr jsonb; wrong int;
 begin
   p := oc_auth(p_pid, p_secret);
   pr := p.presence;
-  if p.lure_casts < p.lure_check_at then return jsonb_build_object('result', 'ok', 'now', now()); end if;
+  if not oc_check_due(p, true) then return jsonb_build_object('result', 'ok', 'now', now()); end if;
   if (pr ->> 'lockUntil') is not null and now() < (pr ->> 'lockUntil')::timestamptz then
     return jsonb_build_object('result', 'locked', 'lockedUntil', pr -> 'lockUntil', 'now', now()); end if;
   if pr ->> 'cell' is null then perform oc_fail('no check right now'); end if;
   if p_cell = (pr ->> 'cell')::int and now() > (pr ->> 'issued')::timestamptz + interval '400 milliseconds' then
-    update players set lure_casts = 0, lure_check_at = 40 + floor(random() * 31)::int, presence = '{}'::jsonb,
+    update players set lure_casts = 0, lure_check_at = 40 + floor(random() * 31)::int, presence = '{}'::jsonb, play_since = now(),
       stats = jsonb_set(stats, '{checks}', to_jsonb(coalesce((stats ->> 'checks')::int, 0) + 1)) where pid = p_pid;
     return jsonb_build_object('result', 'ok', 'now', now());
   end if;
-  -- wrong: lock lures for 5 minutes (30 after three misses in a row), and hide the fish somewhere new
+  -- wrong: the fish hides somewhere new. Two slips are free; from the third miss in a row there is a short wait between tries
+  -- (1 minute, then 5), and the player is flagged: someone who keeps missing is almost certainly an auto-clicker, and cannot land legends today.
   wrong := coalesce((pr ->> 'wrong')::int, 0) + 1;
-  pr := jsonb_build_object('cell', floor(random() * 16)::int, 'issued', now(), 'wrong', wrong,
-    'lockUntil', now() + (case when wrong >= 3 then interval '30 minutes' else interval '5 minutes' end));
+  pr := jsonb_build_object('cell', floor(random() * 16)::int, 'issued', now(), 'wrong', wrong);
+  if wrong >= 3 then
+    pr := pr || jsonb_build_object('lockUntil', now() + (case when wrong >= 5 then interval '5 minutes' else interval '1 minute' end));
+    perform oc_flag(p_pid, 'check_misses', jsonb_build_object('inARow', wrong));
+  end if;
   update players set presence = pr, stats = jsonb_set(stats, '{checkMisses}', to_jsonb(coalesce((stats ->> 'checkMisses')::int, 0) + 1)) where pid = p_pid;
-  return jsonb_build_object('result', 'wrong', 'lockedUntil', pr -> 'lockUntil', 'now', now());
+  return jsonb_build_object('result', 'wrong', 'cell', (pr ->> 'cell')::int, 'wrong', wrong, 'lockedUntil', pr -> 'lockUntil', 'now', now());
 end $$;
 
 -- ============ anti-cheat ============
@@ -1065,30 +1077,6 @@ begin
   return jsonb_build_object('result', 'legend', 'fish', oc_fish_json(f), 'legend', oc_legend_json((select x from legends x where x.id = l.id)), 'now', now());
 end $$;
 
--- A legend is on the line: tap the one square (of 16) it is in, within 45 seconds. A wrong tap, or none, and it throws the hook
--- and stays in the water for anyone to catch. An auto-clicker cannot pass this. Two misses in a day flag the player for the admin page.
-create or replace function public.legend_answer(p_pid uuid, p_secret text, p_cell int) returns jsonb language plpgsql security definer set search_path = public as $$
-declare p public.players; lc jsonb; ok boolean; l public.legends; today text := to_char(now() at time zone 'America/New_York', 'YYYY-MM-DD'); misses int;
-begin
-  p := oc_auth(p_pid, p_secret);
-  lc := p.lcheck;
-  if lc ->> 'legend' is null then perform oc_fail('there is no legend on your line'); end if;
-  update players set lcheck = '{}'::jsonb where pid = p_pid;
-  ok := p_cell = (lc ->> 'cell')::int and now() <= (lc ->> 'issued')::timestamptz + interval '45 seconds'
-        and now() >= (lc ->> 'issued')::timestamptz + interval '400 milliseconds';
-  if not ok then
-    misses := case when p.stats -> 'lcMiss' ->> 'd' = today then coalesce((p.stats -> 'lcMiss' ->> 'n')::int, 0) + 1 else 1 end;
-    update players set stats = jsonb_set(stats, '{lcMiss}', jsonb_build_object('d', today, 'n', misses)) where pid = p_pid;
-    if misses >= 2 then perform oc_flag(p_pid, 'legend_check_failed', jsonb_build_object('missesToday', misses)); end if;
-    select * into l from legends where id = (lc ->> 'legend')::int;
-    return jsonb_build_object('result', 'escaped', 'slow', now() > (lc ->> 'issued')::timestamptz + interval '45 seconds',
-      'legend', jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb), 'now', now());
-  end if;
-  select * into l from legends where id = (lc ->> 'legend')::int and active and owner_pid is null for update;
-  if l.id is null then return jsonb_build_object('result', 'taken', 'now', now()); end if;
-  update players set stats = jsonb_set(stats, '{lcPass}', to_jsonb(coalesce((stats ->> 'lcPass')::int, 0) + 1)) where pid = p_pid;
-  return oc_legend_land(p, l.id, lc ->> 'bait', lc ->> 'spot', lc ->> 'per');
-end $$;
 
 -- Crankbait hook-set: starts the fight. Returns how hard the fish fights (0-1): bigger and more valuable fish are harder.
 create or replace function public.lure_strike(p_pid uuid, p_secret text, p_idx int) returns jsonb language plpgsql security definer set search_path = public as $$
@@ -1134,8 +1122,10 @@ begin
   select * into bt from baits where id = p_bait;
   if p_idx < 0 or p_idx >= (p.gear ->> 'lines')::int then perform oc_fail('you do not have that line'); end if;
   if exists (select 1 from lines where pid = p_pid and idx = p_idx) then perform oc_fail('that line is already in the water'); end if;
-  -- hand-worked lures: every 40-70 casts the player has to show they are really there
-  if oc_is_lure(p_bait) and p.lure_casts >= p.lure_check_at then perform oc_fail('still_fishing'); end if;
+  -- "Still fishing?": every 30 minutes of nonstop fishing (and every 40-70 lure casts) the player shows they are really there
+  if p.play_last is null or p.play_last <= now() - interval '20 minutes' then p.play_since := now(); end if;   -- back from a break: a new stretch of play
+  if oc_check_due(p, oc_is_lure(p_bait)) then perform oc_fail('still_fishing'); end if;
+  update players set play_since = p.play_since, play_last = now() where pid = p_pid;
   if oc_is_lure(p_bait) and p.stats ->> 'hr' = to_char(now() at time zone 'UTC', 'YYYYMMDDHH24') and coalesce((p.stats ->> 'hc')::int, 0) >= 240 then
     perform oc_fail('you have been fishing lures nonstop. Give your arms a rest until the top of the hour (soak baits still work)'); end if;
   if coalesce(bt.uses, 0) > 0 then
@@ -1177,7 +1167,7 @@ begin
 end $$;
 
 create or replace function public.reel_line(p_pid uuid, p_secret text, p_idx int) returns jsonb language plpgsql security definer set search_path = public as $$
-declare soak boolean := false; ac record; pick_id text; cur public.species; p public.players; ln public.lines; sp public.spots; l public.legends; per text; mins numeric; test int; f public.fish; j jsonb; val bigint; nsp boolean; nbest boolean; worldrec boolean := false; prevbest numeric; cnt int; st jsonb; dl jsonb; reward bigint := 0; res jsonb; lc jsonb;
+declare soak boolean := false; ac record; pick_id text; cur public.species; p public.players; ln public.lines; sp public.spots; l public.legends; per text; mins numeric; test int; f public.fish; j jsonb; val bigint; nsp boolean; nbest boolean; worldrec boolean := false; prevbest numeric; cnt int; st jsonb; dl jsonb; reward bigint := 0; res jsonb;
 begin
   p := oc_auth(p_pid, p_secret);
   select * into ln from lines where pid = p_pid and idx = p_idx for update;
@@ -1204,20 +1194,14 @@ begin
       update players set stats = jsonb_set(stats, '{snaps}', to_jsonb(coalesce((stats ->> 'snaps')::int, 0) + 1)) where pid = p_pid;
       return jsonb_build_object('result', 'legendsnap', 'legend', jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb), 'now', now());
     end if;
-    -- Auto-clickers: before a legend lands, the player has to show they are really there (legend_answer).
-    -- Older copies of the game cannot show the check (they say onecast/1.3 or less). The iPhone app (1.1, 1.2) lands it as before unless the player
-    -- was flagged as a bot in the last week. A web page left open since before this update is simply out of date: it loses it, and a reload fixes that.
-    if oc_client_ver() is not null and oc_client_ver() < 1.4 then
-      if not oc_is_app() or exists (select 1 from cheat_flags c where c.pid = p_pid and not c.cleared and c.at > now() - interval '7 days'
-                  and c.kind in ('bot_reactions', 'too_many_catches', 'skipped_fight', 'legend_check_failed')) then
-        return jsonb_build_object('result', 'legendsnap', 'legend', jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb), 'now', now());
-      end if;
-      return oc_legend_land(p, l.id, ln.bait, ln.spot, per);
+    -- Auto-clickers: a player who has been flagged as a bot (missing the "Still fishing?" check again and again, inhuman reactions, too many catches)
+    -- cannot land a legend: it gets away and stays in the water. Flags from missed checks count for a day, the others for a week.
+    if exists (select 1 from cheat_flags c where c.pid = p_pid and not c.cleared
+                and ((c.kind = 'check_misses' and c.at > now() - interval '1 day')
+                  or (c.kind in ('bot_reactions', 'too_many_catches', 'skipped_fight') and c.at > now() - interval '7 days'))) then
+      return jsonb_build_object('result', 'legendsnap', 'legend', jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb), 'now', now());
     end if;
-    lc := jsonb_build_object('legend', l.id, 'cell', floor(random() * 16)::int, 'issued', now(), 'bait', ln.bait, 'spot', ln.spot, 'per', per);
-    update players set lcheck = lc where pid = p_pid;
-    return jsonb_build_object('result', 'legendcheck', 'cell', (lc ->> 'cell')::int, 'secs', 45,
-      'legend', jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb), 'now', now());
+    return oc_legend_land(p, l.id, ln.bait, ln.spot, per);
   end if;
   if ln.species is null then return jsonb_build_object('result', 'nothing', 'now', now()); end if;
   -- The 12-hour soak: a bait line left out for 12 hours or more always brings in a fish of at least 20 lb,

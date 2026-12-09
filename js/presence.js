@@ -1,6 +1,6 @@
-/* One Cast "Still fishing?": every so often, hand-worked lures need a quick check that a real person is playing.
-   The server hides a fish in one of 16 squares; tap it to keep fishing. Wrong taps rest the lures for a while.
-   Soak baits are never affected. This stops autoclickers and overnight macros. */
+/* One Cast "Still fishing?": after 30 minutes of nonstop fishing (and every 40-70 lure casts), a quick check that a real person is
+   playing. The server hides a fish in one of 16 squares; tap it to keep fishing. A slip or two is fine (it just moves); keep missing
+   and there is a short wait between tries. This stops auto-clickers and overnight macros. */
 (function(root){
 'use strict';
 var N=root.NET, A=root.ART, UI=root.UI, $=function(id){ return document.getElementById(id); };
@@ -14,7 +14,7 @@ function decoy(i){ var c=document.createElement('canvas'); c.width=12; c.height=
   return c; }
 function build(){ if(box) return box;
   box=el('div','overlay still-ov'); box.id='stillOv'; box.hidden=true;
-  box.innerHTML='<div class="dialog still"><h2 class="d-title">STILL FISHING?</h2><p class="still-msg" id="stillMsg">Tap the <b>fish</b> to keep fishing with lures.</p><div class="still-grid" id="stillGrid"></div><div class="reset-row"><button class="pbtn" id="stillBait" type="button">FISH WITH BAIT INSTEAD</button></div><p class="note">This quick check keeps autoclickers out. Soak baits always work.</p></div>';
+  box.innerHTML='<div class="dialog still"><h2 class="d-title">STILL FISHING?</h2><p class="still-msg" id="stillMsg">Just making sure you are still here! Tap the <b>fish</b> to keep fishing.</p><div class="still-grid" id="stillGrid"></div><div class="reset-row"><button class="pbtn" id="stillBait" type="button">FISH WITH BAIT INSTEAD</button></div><p class="note">This quick check keeps auto-clickers out.</p></div>';
   document.body.appendChild(box);
   $('stillBait').onclick=function(){ close(false); };
   return box; }
@@ -23,9 +23,10 @@ function render(r){
   var grid=$('stillGrid'); grid.innerHTML='';
   var locked=r.lockedUntil&&Date.parse(r.lockedUntil)>N.now();
   if(locked){ grid.classList.add('locked'); clearInterval(timer);
-    function tick(){ var s=Math.max(0,Math.round((Date.parse(r.lockedUntil)-N.now())/1000)); $('stillMsg').innerHTML='Wrong one! Your lures are resting for <b>'+Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)+'</b>. Soak baits still work.'; if(s<=0){ clearInterval(timer); ask(); } }
+    function tick(){ var s=Math.max(0,Math.round((Date.parse(r.lockedUntil)-N.now())/1000)); $('stillMsg').innerHTML='Missed a few! Try again in <b>'+Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)+'</b>.'; if(s<=0){ clearInterval(timer); ask(); } }
     tick(); timer=setInterval(tick,1000); return; }
-  grid.classList.remove('locked'); $('stillMsg').innerHTML='Tap the <b>fish</b> to keep fishing with lures.';
+  grid.classList.remove('locked'); $('stillBait').hidden=!!r.all;
+  $('stillMsg').innerHTML=r.wrong?'Not that one! It moved. Tap the <b>fish</b>.':'Just making sure you are still here! Tap the <b>fish</b> to keep fishing.';
   for(var i=0;i<16;i++){ var b=el('button','still-cell'); b.type='button'; b.setAttribute('aria-label',i===r.cell?'Fish':'Not the fish');
     b.appendChild(i===r.cell?A.fishImg('bluegill',14,false,3,null,null,'Fish'):decoy(i+Math.floor(Math.random()*4)));
     (function(cell){ b.onclick=function(){ answer(cell); }; })(i); grid.appendChild(b); }
