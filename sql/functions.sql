@@ -250,6 +250,13 @@ begin
   if coalesce(h ->> 'origin', '') like 'capacitor:%' then return 1.1; end if;
   return null;
 end $$;
+-- Is the iPhone app asking (rather than a web page)?
+create or replace function public.oc_is_app() returns boolean language plpgsql stable as $$
+declare h json;
+begin
+  begin h := current_setting('request.headers', true)::json; exception when others then return false; end;
+  return coalesce(h ->> 'origin', '') like 'capacitor:%';
+end $$;
 -- A fish this copy of the game has never heard of is shown to it as an older fish it does know (species.app_fallback), so it cannot crash.
 create or replace function public.oc_app_sp(p_species text) returns text language plpgsql stable as $$
 declare s record;
@@ -577,6 +584,46 @@ begin
   return jsonb_build_object('result', case when freed then 'freed' else 'lost' end, 'bait', ln.bait, 'baits', to_jsonb(p.baits), 'gear', p.gear, 'now', now());
 end $$;
 
+-- Land a legend: it becomes this player's, goes in their bucket, and the world hears about it.
+create or replace function public.oc_legend_land(p public.players, p_legend int, p_bait text, p_spot text, p_per text) returns jsonb language plpgsql as $$
+declare l public.legends; f public.fish; sp public.spots;
+begin
+  select * into l from legends where id = p_legend for update;
+  select * into sp from spots where id = p_spot;
+  insert into fish (pid, species, lb, inches, variant, bait, spot, period, caught_by, legend_id)
+    values (p.pid, l.species, l.lb, round((select k from species where id = l.species) * cbrt(l.lb) * 4) / 4, null, p_bait, p_spot, p_per, p.pid, l.id) returning * into f;
+  update legends set owner_pid = p.pid, caught_at = now(), fish_id = f.id, history = history || jsonb_build_object('pid', p.pid, 'name', p.name || '#' || p.tag, 'how', 'caught', 'at', now()) where id = l.id;
+  update players set stats = stats || jsonb_build_object('legends', coalesce((stats ->> 'legends')::int, 0) + 1, 'catches', coalesce((stats ->> 'catches')::int, 0) + 1),
+    journal = jsonb_set(journal, array['legend:' || l.id], jsonb_build_object('n', 1, 'best', l.lb, 'first', now(), 'name', l.name)) where pid = p.pid;
+  perform oc_news('legend', p.pid, p.name || '#' || p.tag || ' just caught ' || upper(l.name) || ' at ' || sp.name || '!', jsonb_build_object('legend', l.id, 'sp', l.species, 'lb', l.lb, 'colors', l.colors, 'name', l.name, 'spot', p_spot));
+  return jsonb_build_object('result', 'legend', 'fish', oc_fish_json(f), 'legend', oc_legend_json((select x from legends x where x.id = l.id)), 'now', now());
+end $$;
+
+-- A legend is on the line: tap the one square (of 16) it is in, within 45 seconds. A wrong tap, or none, and it throws the hook
+-- and stays in the water for anyone to catch. An auto-clicker cannot pass this. Two misses in a day flag the player for the admin page.
+create or replace function public.legend_answer(p_pid uuid, p_secret text, p_cell int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.players; lc jsonb; ok boolean; l public.legends; today text := to_char(now() at time zone 'America/New_York', 'YYYY-MM-DD'); misses int;
+begin
+  p := oc_auth(p_pid, p_secret);
+  lc := p.lcheck;
+  if lc ->> 'legend' is null then perform oc_fail('there is no legend on your line'); end if;
+  update players set lcheck = '{}'::jsonb where pid = p_pid;
+  ok := p_cell = (lc ->> 'cell')::int and now() <= (lc ->> 'issued')::timestamptz + interval '45 seconds'
+        and now() >= (lc ->> 'issued')::timestamptz + interval '400 milliseconds';
+  if not ok then
+    misses := case when p.stats -> 'lcMiss' ->> 'd' = today then coalesce((p.stats -> 'lcMiss' ->> 'n')::int, 0) + 1 else 1 end;
+    update players set stats = jsonb_set(stats, '{lcMiss}', jsonb_build_object('d', today, 'n', misses)) where pid = p_pid;
+    if misses >= 2 then perform oc_flag(p_pid, 'legend_check_failed', jsonb_build_object('missesToday', misses)); end if;
+    select * into l from legends where id = (lc ->> 'legend')::int;
+    return jsonb_build_object('result', 'escaped', 'slow', now() > (lc ->> 'issued')::timestamptz + interval '45 seconds',
+      'legend', jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb), 'now', now());
+  end if;
+  select * into l from legends where id = (lc ->> 'legend')::int and active and owner_pid is null for update;
+  if l.id is null then return jsonb_build_object('result', 'taken', 'now', now()); end if;
+  update players set stats = jsonb_set(stats, '{lcPass}', to_jsonb(coalesce((stats ->> 'lcPass')::int, 0) + 1)) where pid = p_pid;
+  return oc_legend_land(p, l.id, lc ->> 'bait', lc ->> 'spot', lc ->> 'per');
+end $$;
+
 -- Crankbait hook-set: starts the fight. Returns how hard the fish fights (0-1): bigger and more valuable fish are harder.
 create or replace function public.lure_strike(p_pid uuid, p_secret text, p_idx int) returns jsonb language plpgsql security definer set search_path = public as $$
 declare p public.players; ln public.lines; s public.species; frac numeric; val numeric; d numeric;
@@ -664,7 +711,7 @@ begin
 end $$;
 
 create or replace function public.reel_line(p_pid uuid, p_secret text, p_idx int) returns jsonb language plpgsql security definer set search_path = public as $$
-declare soak boolean := false; ac record; pick_id text; cur public.species; p public.players; ln public.lines; sp public.spots; l public.legends; per text; mins numeric; test int; f public.fish; j jsonb; val bigint; nsp boolean; nbest boolean; worldrec boolean := false; prevbest numeric; cnt int; st jsonb; dl jsonb; reward bigint := 0; res jsonb;
+declare soak boolean := false; ac record; pick_id text; cur public.species; p public.players; ln public.lines; sp public.spots; l public.legends; per text; mins numeric; test int; f public.fish; j jsonb; val bigint; nsp boolean; nbest boolean; worldrec boolean := false; prevbest numeric; cnt int; st jsonb; dl jsonb; reward bigint := 0; res jsonb; lc jsonb;
 begin
   p := oc_auth(p_pid, p_secret);
   select * into ln from lines where pid = p_pid and idx = p_idx for update;
@@ -691,13 +738,20 @@ begin
       update players set stats = jsonb_set(stats, '{snaps}', to_jsonb(coalesce((stats ->> 'snaps')::int, 0) + 1)) where pid = p_pid;
       return jsonb_build_object('result', 'legendsnap', 'legend', jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb), 'now', now());
     end if;
-    insert into fish (pid, species, lb, inches, variant, bait, spot, period, caught_by, legend_id)
-      values (p_pid, l.species, l.lb, round((select k from species where id = l.species) * cbrt(l.lb) * 4) / 4, null, ln.bait, ln.spot, per, p_pid, l.id) returning * into f;
-    update legends set owner_pid = p_pid, caught_at = now(), fish_id = f.id, history = history || jsonb_build_object('pid', p_pid, 'name', p.name || '#' || p.tag, 'how', 'caught', 'at', now()) where id = l.id;
-    update players set stats = stats || jsonb_build_object('legends', coalesce((stats ->> 'legends')::int, 0) + 1, 'catches', coalesce((stats ->> 'catches')::int, 0) + 1),
-      journal = jsonb_set(journal, array['legend:' || l.id], jsonb_build_object('n', 1, 'best', l.lb, 'first', now(), 'name', l.name)) where pid = p_pid;
-    perform oc_news('legend', p_pid, p.name || '#' || p.tag || ' just caught ' || upper(l.name) || ' at ' || sp.name || '!', jsonb_build_object('legend', l.id, 'sp', l.species, 'lb', l.lb, 'colors', l.colors, 'name', l.name, 'spot', ln.spot));
-    return jsonb_build_object('result', 'legend', 'fish', oc_fish_json(f), 'legend', oc_legend_json((select x from legends x where x.id = l.id)), 'now', now());
+    -- Auto-clickers: before a legend lands, the player has to show they are really there (legend_answer).
+    -- Older copies of the game cannot show the check (they say onecast/1.3 or less). The iPhone app (1.1, 1.2) lands it as before unless the player
+    -- was flagged as a bot in the last week. A web page left open since before this update is simply out of date: it loses it, and a reload fixes that.
+    if oc_client_ver() is not null and oc_client_ver() < 1.4 then
+      if not oc_is_app() or exists (select 1 from cheat_flags c where c.pid = p_pid and not c.cleared and c.at > now() - interval '7 days'
+                  and c.kind in ('bot_reactions', 'too_many_catches', 'skipped_fight', 'legend_check_failed')) then
+        return jsonb_build_object('result', 'legendsnap', 'legend', jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb), 'now', now());
+      end if;
+      return oc_legend_land(p, l.id, ln.bait, ln.spot, per);
+    end if;
+    lc := jsonb_build_object('legend', l.id, 'cell', floor(random() * 16)::int, 'issued', now(), 'bait', ln.bait, 'spot', ln.spot, 'per', per);
+    update players set lcheck = lc where pid = p_pid;
+    return jsonb_build_object('result', 'legendcheck', 'cell', (lc ->> 'cell')::int, 'secs', 45,
+      'legend', jsonb_build_object('name', l.name, 'sp', l.species, 'colors', l.colors, 'lb', l.lb), 'now', now());
   end if;
   if ln.species is null then return jsonb_build_object('result', 'nothing', 'now', now()); end if;
   -- The 12-hour soak: a bait line left out for 12 hours or more always brings in a fish of at least 20 lb,
@@ -1422,7 +1476,8 @@ begin
   return coalesce((select jsonb_agg(x order by x.at desc) from (
     select c.id, c.kind, c.detail, c.at, p.pid, p.name, p.tag, p.coins, p.banned, p.created_at as joined, coalesce((p.stats ->> 'catches')::int, 0) as catches,
       (select count(*) from cheat_flags c2 where c2.pid = p.pid and not c2.cleared) as open_flags,
-      (select count(*) from players q where q.signup_ip is not null and q.signup_ip = p.signup_ip) as same_network
+      (select count(*) from players q where q.signup_ip is not null and q.signup_ip = p.signup_ip) as same_network,
+      (select coalesce(jsonb_agg(l.name), '[]'::jsonb) from legends l where l.owner_pid = p.pid) as legends
     from cheat_flags c join players p on p.pid = c.pid where not c.cleared order by c.at desc limit 100) x), '[]'::jsonb);
 end $$;
 create or replace function public.admin_clear_flag(p_key text, p_id bigint) returns jsonb language plpgsql security definer set search_path = public as $$
@@ -1472,7 +1527,9 @@ end $$;
 create or replace function public.admin_find(p_key text, p_q text) returns jsonb language plpgsql security definer set search_path = public as $$
 begin
   perform oc_admin(p_key);
-  return (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name, 'tag', p.tag, 'coins', p.coins, 'catches', p.stats -> 'catches', 'hidden', p.hidden, 'chatMuted', p.chat_muted, 'noBoard', p.no_board, 'banned', p.banned, 'seen', p.last_seen, 'baits', to_jsonb(p.baits))), '[]'::jsonb)
+  return (select coalesce(jsonb_agg(jsonb_build_object('pid', p.pid, 'name', p.name, 'tag', p.tag, 'coins', p.coins, 'catches', p.stats -> 'catches', 'hidden', p.hidden, 'chatMuted', p.chat_muted, 'noBoard', p.no_board, 'banned', p.banned, 'seen', p.last_seen, 'baits', to_jsonb(p.baits),
+      'legends', (select coalesce(jsonb_agg(l.name order by l.caught_at), '[]'::jsonb) from legends l where l.owner_pid = p.pid),
+      'flags', (select count(*) from cheat_flags c where c.pid = p.pid and not c.cleared))), '[]'::jsonb)
     from players p where lower(p.name) like '%' || lower(p_q) || '%' or p.tag = p_q or p.pid::text = p_q limit 50);
 end $$;
 
@@ -1491,6 +1548,12 @@ begin
     when 'noboard' then update players set no_board = (p_value = 'true') where pid = p_pid;
     when 'ban' then update players set banned = (p_value = 'true') where pid = p_pid;
       if p_value = 'true' then perform oc_club_remove(p_pid); delete from club_chat where pid = p_pid; end if;
+    when 'takelegends' then
+      -- a cheater's legends go back into the water for someone else to catch (and out of their bucket)
+      delete from fish where pid = p_pid and legend_id is not null;
+      update legends set owner_pid = null, caught_at = null, fish_id = null, created_at = now(),
+        history = (select coalesce(jsonb_agg(e), '[]'::jsonb) from jsonb_array_elements(history) e where e ->> 'pid' is distinct from p_pid::text) where owner_pid = p_pid;   -- and their name comes off its history
+      update players set stats = stats || '{"legends":0}'::jsonb, journal = (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from jsonb_each(journal) e(k, v) where k not like 'legend:%') where pid = p_pid;
     when 'chatmute' then update players set chat_muted = (p_value = 'true') where pid = p_pid;
       if p_value = 'true' then delete from club_chat where pid = p_pid; end if;
     when 'coins' then update players set coins = greatest(0, coins + p_value::bigint) where pid = p_pid;

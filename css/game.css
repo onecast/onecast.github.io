@@ -860,3 +860,4 @@ canvas.wn-pic{height:auto;image-rendering:pixelated}
 .wn-t{font:19px/1.25 var(--term);margin-bottom:8px}
 .wn-t b{color:var(--gold)}
 @media (max-width:420px){ .wn-pic{width:48px} .wn-t{font-size:17px} }
+.dialog.legend-check .d-title{color:var(--gold)}

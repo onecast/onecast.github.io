@@ -326,6 +326,8 @@ update public.players set no_board = true where gear -> 'boats' ? 'devboat' and 
 alter table public.players add column if not exists lure_casts int not null default 0;     -- lure casts since the last check
 alter table public.players add column if not exists lure_check_at int not null default 50; -- ask again after this many
 alter table public.players add column if not exists presence jsonb not null default '{}';  -- {cell, issued, lockUntil, wrong}
+-- a legend on the line, waiting for the player to prove they are there: {legend, cell, issued, bait, spot, per}
+alter table public.players add column if not exists lcheck jsonb not null default '{}';
 
 -- How long the fish 'waited' for the bait when it was rolled (fish finders make the real wait shorter).
 alter table public.lines add column if not exists wait_mins numeric;

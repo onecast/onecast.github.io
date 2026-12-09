@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <title>One Cast Admin</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
-<link rel="stylesheet" href="css/game.css?v=b142fe2b">
+<link rel="stylesheet" href="css/game.css?v=ec08a056">
 <style>
 .cheat-row{padding:8px;margin:6px 0;background:#14284A;border:2px solid #4A2A3A;font:16px/1.3 monospace;color:#EAF5FF}
 .cheat-row .pbtn{margin:6px 6px 0 0}
@@ -48,14 +48,14 @@ body{overflow:auto;padding:16px}
   </div>
 </div>
 <script src="js/data.js?v=214affec"></script>
-<script src="js/net.js?v=044e9544"></script>
+<script src="js/net.js?v=db155e04"></script>
 <script>
 (function(){
 var N=window.NET, key=localStorage.getItem('onecast.admin')||'';
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function rpc(fn,args){ args.p_key=key; return N.rpc(fn,args); }
-function playerLine(p){ var d=document.createElement('div'); d.className='line'; d.innerHTML='<div><b>'+esc(p.name)+'#'+p.tag+'</b> · $'+Number(p.coins).toLocaleString()+' · '+(p.catches||0)+' catches'+(p.hidden?' · <span style="color:var(--red-hi)">HIDDEN</span>':'')+(p.banned?' · <span style="color:var(--red-hi)">BANNED</span>':'')+'<br><small style="color:var(--muted)">'+p.pid+' · seen '+new Date(p.seen).toLocaleString()+'</small></div>';
+function playerLine(p){ var d=document.createElement('div'); d.className='line'; d.innerHTML='<div><b>'+esc(p.name)+'#'+p.tag+'</b> · $'+Number(p.coins).toLocaleString()+' · '+(p.catches||0)+' catches'+(p.legends&&p.legends.length?' · <span style="color:#FFC94A">legends: '+esc(p.legends.join(', '))+'</span>':'')+(p.flags?' · <span style="color:#FF8A8D">'+p.flags+' cheat flag'+(p.flags>1?'s':'')+'</span>':'')+(p.hidden?' · <span style="color:var(--red-hi)">HIDDEN</span>':'')+(p.banned?' · <span style="color:var(--red-hi)">BANNED</span>':'')+'<br><small style="color:var(--muted)">'+p.pid+' · seen '+new Date(p.seen).toLocaleString()+'</small></div>';
   var b=document.createElement('div'); b.className='b';
   [['RENAME','rename',function(){ return prompt('New name (letters, numbers, _):'); }],[p.hidden?'UNHIDE':'HIDE','hide',function(){ return String(!p.hidden); }],[p.banned?'UNBAN':'BAN','ban',function(){ return String(!p.banned); }],['+COINS','coins',function(){ return prompt('Coins to GIVE '+p.name+':','1000'); }],
    ['\u2212COINS','takecoins',function(){ var v=prompt(p.name+' has $'+Number(p.coins).toLocaleString()+'. How much to TAKE AWAY? (They never go below $0)','1000'); if(v==null||v==='') return null; v=String(v).replace(/[^0-9]/g,''); if(!v) return null; return confirm('Take $'+Number(v).toLocaleString()+' from '+p.name+'#'+p.tag+'?')?v:null; }],
@@ -85,6 +85,11 @@ function playerLine(p){ var d=document.createElement('div'); d.className='line';
   var cm=document.createElement('button'); cm.className='pbtn'; cm.textContent=p.chatMuted?'UNMUTE CHAT':'MUTE CHAT'; cm.title='Stops this player from typing in club chat and clears what they wrote';
   cm.onclick=function(){ rpc('admin_player',{p_pid:p.pid,p_action:'chatmute',p_value:String(!p.chatMuted)}).then(function(){ p.chatMuted=!p.chatMuted; cm.textContent=p.chatMuted?'UNMUTE CHAT':'MUTE CHAT'; alert(p.chatMuted?p.name+' is muted in club chat and their messages are gone.':p.name+' can chat again.'); }).catch(function(e){ alert(e.message); }); };
   b.appendChild(cm);
+  if(p.legends&&p.legends.length){ var tl=document.createElement('button'); tl.className='pbtn'; tl.textContent='TAKE LEGENDS BACK ('+p.legends.length+')';
+    tl.title='Puts every legend this player owns back in the water for someone else to catch, and takes their name off it. Use it on cheaters.';
+    tl.onclick=function(){ if(!confirm('Take back '+p.name+'\'s legends ('+p.legends.join(', ')+')? They go back in the water for anyone to catch. This cannot be undone.')) return;
+      rpc('admin_player',{p_pid:p.pid,p_action:'takelegends',p_value:''}).then(function(){ alert('Done. '+p.legends.join(', ')+' '+(p.legends.length>1?'are':'is')+' back in the water.'); p.legends=[]; tl.remove(); }).catch(function(e){ alert(e.message); }); };
+    b.appendChild(tl); }
   var bs=document.createElement('select'); bs.className='pbtn'; bs.title='Pick a bait to gift';
   window.OC.BAITS.forEach(function(x){ var o=document.createElement('option'); o.value=x.id; o.textContent=x.name; bs.appendChild(o); });
   var gbt=document.createElement('button'); gbt.className='pbtn gold'; gbt.textContent='GIFT BAIT';
@@ -130,7 +135,8 @@ function loadClubs(){
 }
 /* Cheat Watch: things the server noticed. Nothing is automatic: look, then decide. */
 var CHEAT_WHY={bot_reactions:'Strikes answered faster than a person can see them (a script)',skipped_fight:'Won a lure fight faster than the meter can fill (skipped the fight)',
-  too_many_catches:'200+ catches in one hour (faster than a person can fish)',alt_feeding:'A brand-new account gave away a lot of value in a trade (alt account feeding a main)'};
+  too_many_catches:'200+ catches in one hour (faster than a person can fish)',alt_feeding:'A brand-new account gave away a lot of value in a trade (alt account feeding a main)',
+  legend_check_failed:'Missed the "tap the legend" check twice in one day (very likely an auto-clicker)'};
 function loadCheats(){
   var box=$('cheats'); box.innerHTML='<p class="note">Loading...</p>';
   rpc('admin_cheats',{}).then(function(list){
@@ -139,6 +145,7 @@ function loadCheats(){
     list.forEach(function(c){ var row=document.createElement('div'); row.className='cheat-row';
       row.innerHTML='<b>'+esc(c.name)+'#'+c.tag+'</b>'+(c.banned?' <small>(banned)</small>':'')+' · $'+Number(c.coins).toLocaleString()+' · '+c.catches+' catches · joined '+new Date(c.joined).toLocaleDateString()+
         (c.same_network>3?' · <span style="color:#FFC94A">'+c.same_network+' accounts on the same network</span>':'')+
+        (c.legends&&c.legends.length?' · <span style="color:#FFC94A">owns '+c.legends.length+' legend'+(c.legends.length>1?'s':'')+': '+esc(c.legends.join(', '))+'</span>':'')+
         '<br><span style="color:#FF8A8D">'+esc(CHEAT_WHY[c.kind]||c.kind)+'</span> <small>'+esc(JSON.stringify(c.detail))+' · '+new Date(c.at).toLocaleString()+'</small><br>';
       function btn(t,cls,fn){ var b=document.createElement('button'); b.className='pbtn '+(cls||''); b.textContent=t; b.onclick=fn; row.appendChild(b); }
       btn('LOOK AT PLAYER','',function(){ $('q').value=c.name+'#'+c.tag; $('find').click(); $('q').scrollIntoView({block:'center'}); });

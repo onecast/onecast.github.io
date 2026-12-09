@@ -370,6 +370,7 @@ S.draw=function(ms){
       if(!fx.sparked&&kh>=1){ fx.sparked=true; if(fx.variant||fx.legend||fx.newBest){ sparkle(hang[0],hang[1],fx.L); } if(fx.legend){ sparkle(hang[0],hang[1],fx.L); sparkle(hang[0],hang[1],fx.L); } } }
     if(fx.out&&!fx.snap){ var ko=Math.min(1,(ms-fx.out)/700); hy2-=(hy2+fx.L+30)*ko*ko; }
     F={ft:ft,cs:cs,x:Math.round(hx2),y:Math.round(hy2),th:th2,pre:pre};
+    if(fx.snap&&!fx.out&&ft>=fx.reel*0.85+1200) fx.out=ms;   // a snapped line has no card to close: the fish is gone once it sinks
     if(pre){ var al=1; if(fx.snap&&ft>=fx.reel*0.85) al=Math.max(0,1-(ft-fx.reel*0.85)/1100); if(m==='deep') al=Math.min(al,0.25+0.75*Math.min(1,ft/fx.reel)); if(m==='troll'&&F.y<wt) al=1; else if(F.y>wt) al*=0.85; ctx.globalAlpha=al; drawHero(cs,F.x,F.y,F.th); ctx.globalAlpha=1; }
   }
 

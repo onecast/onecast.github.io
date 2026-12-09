@@ -27,7 +27,7 @@ N.cache=function(state){ try{ localStorage.setItem(CACHE_KEY,JSON.stringify({at:
 N.cached=function(){ try{ return JSON.parse(localStorage.getItem(CACHE_KEY)||'null'); }catch(e){ return null; } };
 /* x-client-info tells the server this copy knows the Nov 2026 spots, lures and boats. If the server ever refuses the header, calls retry without it. */
 N.info=true;
-function headers(){ var h={'Content-Type':'application/json',apikey:N.SERVER.key}; if(N.info) h['x-client-info']='onecast/1.3'; if(/^eyJ/.test(N.SERVER.key)) h.Authorization='Bearer '+N.SERVER.key; return h; }
+function headers(){ var h={'Content-Type':'application/json',apikey:N.SERVER.key}; if(N.info) h['x-client-info']='onecast/1.4'; if(/^eyJ/.test(N.SERVER.key)) h.Authorization='Bearer '+N.SERVER.key; return h; }
 function setOnline(v){ if(N.online!==v){ N.online=v; N.listeners.forEach(function(f){ try{ f(v); }catch(e){} }); } }
 /* Calls one server function. Resolves with its JSON, or rejects with {message, offline}. */
 N.rpc=function(fn,args,opts){

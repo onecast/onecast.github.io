@@ -105,7 +105,25 @@ rpc('buy',[A.pid,A.secret,'gear','line3']);
 c=rpc('cast_line',[A.pid,A.secret,0,'mullet']);
 sql(`update lines set wait_mins = null, cast_at = '${duskUtc}'::timestamptz - interval '400 minutes', bite_at = '${duskUtc}'::timestamptz, legend_roll = 0 where pid='${A.pid}'`);
 r=rpc('reel_line',[A.pid,A.secret,0]);
-ok(r.result==='legend'&&r.fish.legend&&r.legend.ownerName===sA.name+'#'+sA.tag,'caught THE SWAMP KING');
+ok(r.result==='legendcheck'&&r.cell>=0&&r.cell<16&&r.legend.name==='The Swamp King'&&r.secs===45,'a legend on the line: first, tap it (a check an auto-clicker cannot pass)');
+sql(`update players set lcheck=jsonb_set(lcheck,'{issued}',to_jsonb(now()-interval '2 seconds')) where pid='${A.pid}'`);
+let lr=rpc('legend_answer',[A.pid,A.secret,(r.cell+1)%16]); ok(lr.result==='escaped'&&!lr.slow&&sql(`select owner_pid is null from legends where name='The Swamp King'`)==='t','a wrong tap: it throws the hook and stays in the water');
+ok(rpc('legend_answer',[A.pid,A.secret,0]).error==='there is no legend on your line','and there is nothing left to answer');
+c=rpc('cast_line',[A.pid,A.secret,0,'mullet']);
+sql(`update lines set wait_mins = null, cast_at = '${duskUtc}'::timestamptz - interval '400 minutes', bite_at = '${duskUtc}'::timestamptz, legend_roll = 0 where pid='${A.pid}'`);
+r=rpc('reel_line',[A.pid,A.secret,0]); sql(`update players set lcheck=jsonb_set(lcheck,'{issued}',to_jsonb(now()-interval '50 seconds')) where pid='${A.pid}'`);
+lr=rpc('legend_answer',[A.pid,A.secret,r.cell]); ok(lr.result==='escaped'&&lr.slow,'too slow (45 seconds): it gets away too');
+ok(+sql(`select count(*) from cheat_flags where pid='${A.pid}' and kind='legend_check_failed'`)===1,'two misses in a day: flagged for the admin page');
+sql(`delete from cheat_flags where pid='${A.pid}'; update players set stats=stats-'lcMiss' where pid='${A.pid}'`);
+c=rpc('cast_line',[A.pid,A.secret,0,'mullet']);
+sql(`update lines set wait_mins = null, cast_at = '${duskUtc}'::timestamptz - interval '400 minutes', bite_at = '${duskUtc}'::timestamptz, legend_roll = 0 where pid='${A.pid}'`);
+r=rpc('reel_line',[A.pid,A.secret,0]);
+ok(rpc('legend_answer',[A.pid,A.secret,r.cell]).result==='escaped','a tap faster than a person can see it does not count');
+c=rpc('cast_line',[A.pid,A.secret,0,'mullet']);
+sql(`update lines set wait_mins = null, cast_at = '${duskUtc}'::timestamptz - interval '400 minutes', bite_at = '${duskUtc}'::timestamptz, legend_roll = 0 where pid='${A.pid}'`);
+r=rpc('reel_line',[A.pid,A.secret,0]); sql(`update players set lcheck=jsonb_set(lcheck,'{issued}',to_jsonb(now()-interval '2 seconds')) where pid='${A.pid}'; delete from cheat_flags where pid='${A.pid}'`);
+r=rpc('legend_answer',[A.pid,A.secret,r.cell]);
+ok(r.result==='legend'&&r.fish.legend&&r.legend.ownerName===sA.name+'#'+sA.tag,'tapped it: caught THE SWAMP KING');
 const kingFish=r.fish.id;
 // B tries the same: it is owned, so a normal fish (or nothing) comes up
 rpc('admin_player',['oc-admin-testkey',B.pid,'coins','900000']);
@@ -1163,6 +1181,36 @@ console.log('older copies of the game (iPhone app 1.1 and 1.2) and the December 
     sql(`delete from lines where pid='${P.pid}'; insert into lines (pid,idx,spot,bait,cast_at,bite_at,species,lb,inches,variant,snap,legend_roll,wait_mins) values ('${P.pid}',0,'basslake','worm',now()-interval '10 minutes',now()-interval '1 minute','peppermintperch',2,12,null,false,1,9)`);
     const r=as(v12,'reel_line',[P.pid,P.secret,0]); ok(r.result==='catch'&&r.fish.sp==='perch'&&+sql(`select count(*) from fish where pid='${P.pid}' and species='peppermintperch'`)===2,'an old copy can still catch a Christmas fish; it just sees a perch');
   } finally { sql(`update config set v = jsonb_set(v,'{christmas}', '${JSON.stringify(D.EVENTS.christmas)}'::jsonb) where k='events'`); }
+}
+
+console.log('legends and auto-clickers');
+{
+  const mk=n=>{ const P={pid:uuid(),secret:'l'.repeat(10)+uuid().replace(/-/g,'').slice(0,20)}; rpc('login',[P.pid,P.secret,n]); return P; };
+  const as=(hdr,fn,args)=>{ try{ const out=sql(`select set_config('request.headers','${JSON.stringify(hdr)}',false); select ${fn}(${args.map(lit).join(',')});`,'anon').split('\n').pop(); return JSON.parse(out); }catch(e){ const m=/ERROR:\s+([^\n]+)/.exec(e.stderr||e.message); return {error:(m?m[1]:String(e.message)).trim()}; } };
+  const v12={origin:'capacitor://localhost','x-client-info':'onecast/1.2'};
+  const lid=+(sql(`insert into legends (season,name,species,lb,spot,bait,period,min_wait,min_line,tier,colors,clue,active) values ('s1','Test Clicker Pike','pike',60,'basslake','worm','day',0,0,'findable','{}'::jsonb,'x',true) returning id`).split('\n')[0]);
+  const hook=P=>{ sql(`delete from lines where pid='${P.pid}'; insert into lines (pid,idx,spot,bait,cast_at,bite_at,species,lb,inches,variant,snap,legend_roll,wait_mins) values ('${P.pid}',0,'basslake','worm',now()-interval '10 minutes',now()-interval '1 minute','bluegill',1,8,null,false,0,9)`);
+    sql(`update legends set active = (id=${lid}) where spot='basslake' and owner_pid is null`); };
+  const restore=()=>sql(`update legends set active=true where spot='basslake' and id<>${lid}; delete from legends where id=${lid}`);
+  try{
+    const H=mk('Honest'), B=mk('Clicker'), C=mk('Taker');
+    // two people hook it: the first to tap it gets it
+    hook(H); const per=sql(`select oc_period(now() - interval '1 minute', 'America/New_York')`); sql(`update legends set period='${per}' where id=${lid}`);
+    let r=rpc('reel_line',[H.pid,H.secret,0]); ok(r.result==='legendcheck','hooked');
+    hook(C); const rc=rpc('reel_line',[C.pid,C.secret,0]); sql(`update players set lcheck=jsonb_set(lcheck,'{issued}',to_jsonb(now()-interval '2 seconds')) where pid in ('${H.pid}','${C.pid}')`);
+    ok(rpc('legend_answer',[C.pid,C.secret,rc.cell]).result==='legend','the first to tap it lands it');
+    ok(rpc('legend_answer',[H.pid,H.secret,r.cell]).result==='taken','the other is told someone else got it first');
+    // the admin takes a cheater's legends back
+    ok(rpc('admin_player',['oc-admin-testkey',C.pid,'takelegends','']).ok&&sql(`select owner_pid is null from legends where id=${lid}`)==='t'&&+sql(`select count(*) from fish where pid='${C.pid}' and legend_id is not null`)===0,'the admin can put a cheater\'s legends back in the water');
+    ok(sql(`select history::text from legends where id=${lid}`).indexOf(C.pid)<0&&!rpc('get_state',[C.pid,C.secret]).journal['legend:'+lid],'and their name comes off it');
+    // older iPhone apps cannot show the check: a clean player still lands it, a player flagged as a bot this week does not
+    hook(B); sql(`insert into cheat_flags (pid,kind,detail) values ('${B.pid}','bot_reactions','{}')`);
+    r=as(v12,'reel_line',[B.pid,B.secret,0]); ok(r.result==='legendsnap'&&sql(`select owner_pid is null from legends where id=${lid}`)==='t','old app + flagged as a bot: the legend gets away');
+    hook(H); r=as(v12,'reel_line',[H.pid,H.secret,0]); ok(r.result==='legend'&&r.fish.legend,'old app + never flagged: lands it as before');
+    sql(`update legends set owner_pid=null, fish_id=null where id=${lid}; delete from fish where legend_id=${lid}`);
+    hook(H); r=as({origin:'https://onecast.github.io','x-client-info':'onecast/1.3'},'reel_line',[H.pid,H.secret,0]); ok(r.result==='legendsnap'&&sql(`select owner_pid is null from legends where id=${lid}`)==='t','a web page left open since before the update cannot skip the check: it gets away (a reload fixes it)');
+    hook(H); r=as({origin:'https://onecast.github.io','x-client-info':'onecast/1.4'},'reel_line',[H.pid,H.secret,0]); ok(r.result==='legendcheck','the up-to-date website shows the check');
+  } finally { restore(); }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
