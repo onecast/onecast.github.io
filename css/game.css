@@ -860,3 +860,7 @@ canvas.wn-pic{height:auto;image-rendering:pixelated}
 .wn-t{font:19px/1.25 var(--term);margin-bottom:8px}
 .wn-t b{color:var(--gold)}
 @media (max-width:420px){ .wn-pic{width:48px} .wn-t{font-size:17px} }
+.club-rules{border:2px solid var(--edge);background:#0E1E3C;padding:10px 12px;margin-top:8px;font:19px/1.25 var(--term)}
+.club-rules ul{margin:6px 0;padding-left:20px}
+.club-rules li{margin:3px 0}
+.club-rules p{margin:6px 0 10px}

@@ -25,8 +25,8 @@ const click=(p,txt)=>p.evaluate(t=>{ const b=[...document.querySelectorAll('#clu
   await a.evaluate(()=>UI.open('clubOv')); await a.waitForTimeout(1000); await a.screenshot({path:SH+'lodge-phone.png',fullPage:false});
   await b.evaluate(()=>UI.open('clubOv')); await b.waitForTimeout(1000); await b.screenshot({path:SH+'lodge-computer.png'});
   // chat
-  await click(a,'CHAT'); await a.waitForTimeout(900); await a.fill('#clubMsg','Anyone want to hit Lake Erie for walleye?'); await a.keyboard.press('Enter'); await a.waitForTimeout(1200);
-  await click(b,'CHAT'); await b.waitForTimeout(900); await b.fill('#clubMsg','im in, just got a 455 lb marlin'); await b.keyboard.press('Enter'); await b.waitForTimeout(1200);
+  await click(a,'CHAT'); await a.waitForTimeout(900); console.log('rules first:', await a.isVisible('.club-rules'), '| can type before agreeing:', await a.isVisible('#clubMsg')); await a.screenshot({path:(process.env.SHOTS||'/home/claude/shots/club-')+'rules.png'}); await click(a,'I AGREE'); await a.waitForTimeout(900); await a.fill('#clubMsg','Anyone want to hit Lake Erie for walleye?'); await a.keyboard.press('Enter'); await a.waitForTimeout(1200);
+  await click(b,'CHAT'); await b.waitForTimeout(900); await click(b,'I AGREE'); await b.waitForTimeout(900); await b.fill('#clubMsg','im in, just got a 455 lb marlin'); await b.keyboard.press('Enter'); await b.waitForTimeout(1200);
   await b.waitForTimeout(1500); await b.fill('#clubMsg','add me on snapchat'); await b.keyboard.press('Enter'); await b.waitForTimeout(1200);
   console.log('bad message:', await b.evaluate(()=>document.getElementById('toast').textContent), '| in chat:', await b.evaluate(()=>UI._club().club.chat.some(m=>/snap/.test(m.text))));
   await b.fill('#clubMsg',''); await b.screenshot({path:SH+'chat-computer.png'});
